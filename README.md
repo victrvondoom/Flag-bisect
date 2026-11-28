@@ -76,7 +76,7 @@ $$
 
 Here $v_i$ is the value of state $s_i$ at the start.
 
-A plan has $K$ steps. Step $k$ sets some states to target values \(t_k(s)\). The changes in step $k$ are the states whose current value differs from the target:
+A plan has $K$ steps. Step $k$ sets some states to target values $t_k(s)$. The changes in step $k$ are the states whose current value differs from the target:
 
 $$
 \Delta_k = \{\, s \in C_k \mid \mathrm{current}(s) \neq t_k(s) \,\}
