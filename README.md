@@ -1,94 +1,200 @@
 # rollout-guard
 
-Roll a feature flag out to your users in steps on a **self-hosted Flagsmith**, with a snapshot taken before every change, a confirmation at each step, and an automatic rollback if anything fails.
+rollout-guard changes one feature flag in steps. It saves the flag's current state first, so you can always go back.
 
-Built for the Flagsmith hackathon, Track 03: *Build on Open Source Flagsmith*.
+It works with a self-hosted Flagsmith server and uses only the public REST API.
 
-## The problem
+## Why it exists
 
-Flagsmith lets you turn a flag on for one segment with a single click. For a risky change you usually want the opposite: staff first, then beta users, then everyone, pausing between steps. Doing that by hand in the dashboard is error-prone. If a step fails halfway, nothing remembers what the flag looked like before, so getting back to the starting point is guesswork.
+Flagsmith can turn a flag on for a segment with one click. A safer release does this in stages:
 
-rollout-guard turns that rollout into a reviewed plan that runs one step at a time and can always be undone.
+1. Turn it on for staff.
+2. Check the result.
+3. Turn it on for beta users.
+4. Check again.
+5. Turn it on for everyone.
 
-## What it does
+Doing this by hand is slow, and a mistake halfway through is hard to undo. rollout-guard reads a plan file, applies one step at a time, and can restore the starting state.
 
-- **Plan file.** Describe the rollout in YAML: which flag, which environment, and which segment overrides to enable at each step.
-- **Dry run by default.** `run` shows what would change and writes nothing until you pass `--apply`.
-- **Snapshot first.** Before the first write, the current state of every touched flag state is saved to `snapshots/`.
-- **Step confirmation.** Each step asks before it writes. Pass `--yes` for unattended runs.
-- **Automatic rollback.** If a write fails, or you decline a step, every state is restored to the snapshot before the tool exits.
-- **Manual rollback.** `rollback <snapshot>` restores the flag later. It is also a dry run unless you pass `--apply`.
+## How it works
 
-## How Flagsmith is used
+```mermaid
+flowchart TD
+    A[Read plan file] --> B[Read current flag states from Flagsmith]
+    B --> C{Every segment has an override?}
+    C -- No --> X[Stop: nothing is changed]
+    C -- Yes --> D[Work out the changes for each step]
+    D --> E{Apply mode?}
+    E -- No --> F[Print the changes and stop]
+    E -- Yes --> G[Save a snapshot of the starting states]
+    G --> H[Next step]
+    H --> I{Operator confirms?}
+    I -- No --> R[Restore the snapshot]
+    I -- Yes --> J[Send the changes for this step]
+    J --> K{All changes succeeded?}
+    K -- No --> R
+    K -- Yes --> L{More steps?}
+    L -- Yes --> H
+    L -- No --> M[Done]
+    R --> N[Stop with an error]
+```
 
-rollout-guard talks to the open-source Flagsmith REST API with an API key. It uses these endpoints:
+## Architecture
 
-| Purpose | Method and path |
-| --- | --- |
-| Read the environment default | `GET /api/v1/environments/{environment_key}/featurestates/?feature={id}` |
-| Read segment overrides | `GET /api/v1/features/featurestates/?environment={id}&feature={id}` |
-| Change a state | `PATCH` the state's `/enabled` field at the path above |
+```mermaid
+flowchart LR
+    U[Operator] --> CLI[cli.py<br/>commands: run, rollback]
+    CLI --> ENG[rollout.py<br/>snapshot, steps, restore]
+    CLI --> PLAN[plan.py<br/>reads and checks the YAML plan]
+    ENG --> PLAN
+    ENG --> CL[client.py<br/>HTTP calls]
+    CL -->|REST, Api-Key header| API[Flagsmith API<br/>self-hosted]
+    API --> DB[(Database)]
+    ENG --> SNAP[(snapshots/ folder<br/>JSON files)]
+```
 
-The flag's value and variants are not changed, only whether each state is enabled.
+| Part | File | Job |
+| --- | --- | --- |
+| Command line | `src/rollout_guard/cli.py` | Reads commands and the API key. Prints results. |
+| Plan | `src/rollout_guard/plan.py` | Reads the YAML plan and rejects bad values before any call. |
+| Engine | `src/rollout_guard/rollout.py` | Builds the changes, takes snapshots, applies steps, restores. |
+| Client | `src/rollout_guard/client.py` | Makes the HTTP calls to Flagsmith. |
+
+## The maths
+
+Let each touched flag state be $s$. Its value is either on or off:
+
+$$
+s \in \{0, 1\}
+$$
+
+Let $S_0$ be the set of touched states at the start, before any change:
+
+$$
+S_0 = \{ (s_i, v_i) \mid i = 1, \dots, n \}
+$$
+
+Here $v_i$ is the value of state $s_i$ at the start.
+
+A plan has $K$ steps. Step $k$ sets some states to target values \(t_k(s)\). The changes in step $k$ are the states whose current value differs from the target:
+
+$$
+\Delta_k = \{\, s \in C_k \mid \mathrm{current}(s) \neq t_k(s) \,\}
+$$
+
+Here $C_k$ is the set of states that step $k$ names. A step with $\Delta_k = \varnothing$ makes no writes.
+
+The number of write calls for a full apply is:
+
+$$
+W = \sum_{k=1}^{K} |\Delta_k|
+$$
+
+A rollback writes once for each state in the snapshot:
+
+$$
+R = |S_0| = n
+$$
+
+**Safety rule.** If any write fails, or the operator stops, the tool restores every snapshot state. After that:
+
+$$
+\forall\, s_i \in S_0 : \quad \mathrm{current}(s_i) = v_i
+$$
+
+In plain words: after a failed or stopped rollout, every touched flag state has the same value it had before the rollout started.
 
 ## Setup
 
-### 1. Run Flagsmith locally
+### 1. Start Flagsmith
 
-The official Docker Compose file starts Flagsmith and its database:
+Use the official Docker Compose file. It starts Flagsmith and its database.
 
 ```bash
 curl -o docker-compose.yml https://raw.githubusercontent.com/Flagsmith/flagsmith/main/docker-compose.yml
 docker compose -f docker-compose.yml up
 ```
 
-Open http://localhost:8000 and create an admin account. Then create a project, an environment, a feature, and two segments with an override for each, as the plan needs.
+Open http://localhost:8000 and create an admin account.
 
-### 2. Create an API key
+Create these, so the plan has something to change:
 
-In the Flagsmith dashboard, go to your account settings and create a new API key. Copy it once.
+- A project.
+- An environment.
+- A feature (a flag).
+- Two segments, for example `staff` and `beta`.
+- An override for each segment on that feature.
 
-### 3. Install rollout-guard
+### 2. Get the IDs
 
-Requires Python 3.11 or newer.
+You need four numbers and one key:
+
+| Value | Where to find it |
+| --- | --- |
+| `feature_id` | The number in the feature's page address |
+| `environment_id` | The number in the environment's address |
+| `environment_key` | The environment's client-side key, in its settings |
+| `segment_id` | The number in each segment's page address |
+| API key | Account settings, API keys. Copy it when created. |
+
+### 3. Install
+
+Needs Python 3.11 or newer.
 
 ```bash
-git clone https://github.com/victrvondoom/flagsmith.git
-cd flagsmith
-git checkout hackathon/rollout-guard
-cd hackathon/rollout-guard
-python3 -m venv .venv && . .venv/bin/activate
+git clone https://github.com/victrvondoom/rollout-guard.git
+cd rollout-guard
+python3 -m venv .venv
+. .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-### 4. Configure
+### 4. Set the API key
 
 ```bash
 export FLAGSMITH_TOKEN=your-api-key
-export FLAGSMITH_API_URL=http://localhost:8000/api/v1   # default
+export FLAGSMITH_API_URL=http://localhost:8000/api/v1
 ```
 
-The token is only sent as a request header. It is never printed or written to a snapshot.
+`FLAGSMITH_API_URL` is optional. The value above is the default.
+
+The key is sent only in the request header. The tool never prints it or saves it to a snapshot.
 
 ## Usage
 
-Copy `examples/plan.yaml`, then fill in your flag, environment, and segment ids.
+Copy the example plan and fill in your IDs:
 
 ```bash
-# Dry run: show every change the plan would make
-rollout-guard run examples/plan.yaml
+cp examples/plan.yaml my-plan.yaml
+```
 
-# Apply it, confirming each step
-rollout-guard run examples/plan.yaml --apply
+Show the changes without writing anything:
 
-# Apply it unattended (for example from CI); rolls back on any failure
-rollout-guard run examples/plan.yaml --apply --yes
+```bash
+rollout-guard run my-plan.yaml
+```
 
-# Roll back to the most recent snapshot
+Apply the plan, confirming each step:
+
+```bash
+rollout-guard run my-plan.yaml --apply
+```
+
+Apply the plan without asking, for example in a script:
+
+```bash
+rollout-guard run my-plan.yaml --apply --yes
+```
+
+Restore the most recent snapshot:
+
+```bash
 rollout-guard rollback "$(ls -t snapshots/*.json | head -1)" --apply
 ```
 
-### Plan format
+Without `--apply`, `rollback` only prints what it would restore.
+
+## Plan file
 
 ```yaml
 feature_id: 12
@@ -103,51 +209,102 @@ steps:
     environment_default: true
 ```
 
-Each step must change something: set `environment_default`, or list at least one segment. A step that would not change a state is reported and skipped at apply time.
-
-## Safety
-
-| Risk | What rollout-guard does |
+| Field | Meaning |
 | --- | --- |
-| Running a rollout by accident | Dry run unless `--apply` is passed |
-| A failure leaves the flag half-rolled-out | Snapshot first; any failure restores every state |
-| Stepping past a bad result | Confirmation before each step (skip only with `--yes`) |
-| Silently creating flags you didn't expect | Refuses to run if a segment has no override; it changes overrides but never creates them |
-| Leaking the API key | Sent only in the `Authorization` header, never printed |
+| `feature_id` | The flag to change |
+| `environment_id` | The environment that holds the flag |
+| `environment_key` | The same environment, used for the default state |
+| `steps` | The steps, applied in order |
+| `segments` | Segment overrides to set in this step |
+| `environment_default` | Set the flag's default (`true` or `false`) in this step |
+
+Each step must change something. A step needs `environment_default`, or at least one segment.
+
+## Flagsmith endpoints used
+
+```mermaid
+sequenceDiagram
+    participant O as Operator
+    participant T as rollout-guard
+    participant F as Flagsmith API
+    O->>T: run plan --apply
+    T->>F: GET environment feature states
+    F-->>T: default state
+    T->>F: GET feature-segment overrides
+    F-->>T: override states
+    T->>T: write snapshot file
+    loop each step
+        T->>O: ask to confirm
+        O-->>T: yes
+        T->>F: PATCH state enabled value
+        F-->>T: 200 OK
+    end
+    Note over T,F: On any failure, PATCH every snapshot state back
+```
+
+| Purpose | Request |
+| --- | --- |
+| Read the default state | `GET /api/v1/environments/{environment_key}/featurestates/?feature={feature_id}` |
+| Read the overrides | `GET /api/v1/features/featurestates/?environment={environment_id}&feature={feature_id}` |
+| Change one state | `PATCH` the state's own path, with body `{"enabled": true}` or `{"enabled": false}` |
+
+The tool changes only the `enabled` field. It does not change flag values or variants.
 
 ## Tests
 
 ```bash
-cd hackathon/rollout-guard
 pytest
 ```
 
-The tests run against an in-memory fake of the endpoints above. They cover plan validation, no-op steps, dry runs, step ordering, an operator declining a step, a mid-rollout HTTP failure rolling back, a missing override, and restoring from a snapshot.
+There are 10 tests. They use a fake Flagsmith server in memory, so they run without Docker or a database. They check:
+
+- bad plan files are rejected,
+- steps that change nothing are rejected,
+- steps that repeat the current state make no writes,
+- a dry run writes nothing,
+- steps are applied in order,
+- declining a step restores the start,
+- a failed write restores the start,
+- a missing override stops the run before any write,
+- restoring a snapshot brings back the start.
+
+Lint and type checks:
 
 ```bash
-ruff check src tests && mypy
+ruff check src tests
+mypy
 ```
 
-## Limitations
+## Status
 
-- **Not yet run against a live server.** The fake in the tests mirrors the endpoints and their response shapes from the Flagsmith API source. Run the example against your local instance before relying on it.
-- **Segment overrides must exist.** The tool changes overrides; it doesn't create them.
-- **On/off only.** Percentage and multivariate rollouts aren't covered.
-- **Change requests aren't in the open-source API.** Flagsmith's change-request HTTP endpoints live in the enterprise `workflows_logic` module, so this tool writes directly and uses snapshots for safety instead of change requests.
-- **No concurrency guard.** If someone changes the flag while a rollout is running, the rollback will overwrite their change. Run rollouts when nobody else is editing the flag.
+| Check | Result |
+| --- | --- |
+| Tests (10) | Pass |
+| Ruff lint and format | Pass |
+| Mypy, strict | Pass |
+| Run against a live Flagsmith | **Not yet done** |
+
+The endpoint shapes come from reading the Flagsmith source code. A live run is the next step, before this tool is trusted on a real flag.
+
+## Limits
+
+- Only on and off. No percentage or variant rollouts.
+- Segment overrides must already exist. The tool changes them, but does not create them.
+- Change requests are not used. Their HTTP endpoints are in Flagsmith's enterprise module, not the open-source server.
+- No locking. If someone else edits the same flag during a rollout, a rollback overwrites their change. Roll out when no one else is editing the flag.
 
 ## Project layout
 
 ```
 src/rollout_guard/
-  client.py   API calls to Flagsmith
-  plan.py     plan file loading and validation
-  rollout.py  snapshot, step execution, rollback
-  cli.py      the rollout-guard command
-tests/        behaviour tests against a fake server
-examples/     a sample plan
+  cli.py       command line
+  plan.py      plan file reader and checks
+  rollout.py   snapshot, steps, restore
+  client.py    HTTP calls to Flagsmith
+tests/         tests against a fake server
+examples/      sample plan
 ```
 
 ## Licence
 
-Same terms as the Flagsmith repository this is developed in; see `LICENSE.md` at the repository root.
+Same terms as the Flagsmith repository. See `LICENSE.md` in that repository.
