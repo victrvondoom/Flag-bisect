@@ -109,6 +109,10 @@ services:
     environment:
       <<: *flag-bisect-env
       VARIANTSHIELD_URL: http://flag-bisect:8787
+    # The image's health check probes the API on 127.0.0.1:8787, which only runs in the
+    # flag-bisect container. Without this the shoppers show as "unhealthy".
+    healthcheck:
+      disable: true
     depends_on:
       flag-bisect:
         condition: service_healthy
