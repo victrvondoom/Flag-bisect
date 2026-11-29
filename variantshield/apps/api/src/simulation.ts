@@ -77,7 +77,7 @@ export function runScenario(ctx: Ctx, id: string): { plan: Plan; events: number 
   const plan = createPlan(ctx, {
     key, title: `[SIMULATION] Checkout flow: ${scenario.title}`, hypothesis: scenario.description, controlVariant: "control", treatmentVariants: ["upi_first", "one_tap"],
     featureKey: "checkout_flow", primaryMetric: "checkout_completed", owner: "simulation",
-    businessProblem: "Synthetic scenario: shows how VariantShield separates a conversion winner from an operationally safe variant.",
+    businessProblem: "Synthetic scenario: shows how Flag-bisect separates a conversion winner from an operationally safe variant.",
     acceptanceCriteria: ["Payment failure rate within +3pp of control", "Duplicate submission rate within +3pp of control", "5xx rate within +2pp of control", "Checkout p95 latency under 1.6x control"],
   }, { simulation: true, simResults: fixture, status: "running" });
 

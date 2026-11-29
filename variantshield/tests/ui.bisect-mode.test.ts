@@ -53,7 +53,7 @@ describe("bisect mode with named approvers", () => {
     const links = await page.getByRole("navigation").getByRole("link").allTextContents();
     assert.deepEqual(links, ["Incident Room", "Integration"]);
     await page.getByText("Signed in as bob").waitFor();
-    assert.equal(await page.getByText("VARIANTSHIELD", { exact: true }).count(), 0, "the other product's name must not appear");
+    assert.equal(await page.getByText("FLAG-BISECT", { exact: true }).count(), 0, "the other product's name must not appear");
   });
 
   it("login__a_wrong_token__is_refused_with_a_clear_message", async () => {

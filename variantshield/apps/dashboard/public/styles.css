@@ -1,4 +1,4 @@
-/* VariantShield design system. Dark-first engineering console with full light parity.
+/* Flag-bisect design system. Dark-first engineering console with full light parity.
    Tokens: colour, type scale, spacing, radius, elevation, motion. No external fonts (CSP: style-src 'self'). */
 :root {
   color-scheme: dark;

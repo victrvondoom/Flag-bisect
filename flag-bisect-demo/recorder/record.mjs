@@ -226,7 +226,7 @@ ${esc(fixed)}</pre><p class="sub">Real output, read live just now.</p>`);
   await hold(6);
 
   // 12. Close
-  await card(page, `<h1>Use it on your own Flagsmith</h1><p>1. Build the sidecar.<br>2. Give it your Flagsmith URL, the environment key, a Master API key, and one token per approver.<br>3. Have your servers report each request's outcome and the flags it was served.</p><p class="sub">github.com/victrvondoom/rollout-guard &middot; BSD-3-Clause &middot; SETUP.md has the commands.<br>Simulated load, real failures. Not run on production traffic.</p>`);
+  await card(page, `<h1>Use it on your own Flagsmith</h1><p>1. Build the sidecar.<br>2. Give it your Flagsmith URL, the environment key, a Master API key, and one token per approver.<br>3. Have your servers report each request's outcome and the flags it was served.</p><p class="sub">github.com/victrvondoom/Flag-bisect &middot; MIT &middot; SETUP.md has the commands.<br>Simulated load, real failures. Not run on production traffic.</p>`);
   await hold(8);
   const total = (Date.now() - t0) / 1000;
   const video = await page.video().path();

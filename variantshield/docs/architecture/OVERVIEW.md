@@ -7,7 +7,7 @@ flowchart LR
     INS["Variant-aware instrumentation"]
   end
   FS[("Self-hosted Flagsmith<br/>(experiments, flags, events)")]
-  subgraph VS["VariantShield"]
+  subgraph VS["Flag-bisect"]
     API["API: ingest, verdicts, control<br/>node:http + SQLite"]
     ENG["Guardrail engine (pure)"]
     VER["Dual verdict (pure)"]
@@ -64,7 +64,7 @@ stateDiagram-v2
 
 ## Board state (derived, never edited)
 
-`PLANNED` (no Flagsmith link) → `CONFIGURED` / `QUALIFYING` (Flagsmith `created`; qualifying while a bench run is running or has failures) → `RUNNING` / `WARNING` / `BREACH` (Flagsmith `running` + guardrail result) → `PAUSED` → `COMPLETED`. If Flagsmith is unreachable the card shows the last known status marked **stale**; VariantShield never claims "running" without a fresh Flagsmith answer.
+`PLANNED` (no Flagsmith link) → `CONFIGURED` / `QUALIFYING` (Flagsmith `created`; qualifying while a bench run is running or has failures) → `RUNNING` / `WARNING` / `BREACH` (Flagsmith `running` + guardrail result) → `PAUSED` → `COMPLETED`. If Flagsmith is unreachable the card shows the last known status marked **stale**; Flag-bisect never claims "running" without a fresh Flagsmith answer.
 
 ## Control flow
 
@@ -102,7 +102,7 @@ sequenceDiagram
         |
  evaluateContract (pure) --> findings, status      configDrift / observationDrift / silentSurfaces --> drift history
         |
- dashboard #/contracts, CLI `variantshield contract ...`, POST /api/contracts/:id/check (re-verifies with Flagsmith)
+ dashboard #/contracts, CLI `flag-bisect contract ...`, POST /api/contracts/:id/check (re-verifies with Flagsmith)
 ```
 
 Package `packages/contracts` is pure (no I/O): manifest parsing, combination validation, identity primitives, correlation, drift. `apps/api/src/contracts.ts` adds persistence and the Flagsmith re-verification.

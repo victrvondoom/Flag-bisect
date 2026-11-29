@@ -66,7 +66,7 @@ JSON everywhere. Errors: `{ "error": { "code", "message", "detail?" } }`. Auth s
 | `GET /api/integration` | admin | How this instance is wired (secrets are reported as set or not, never their values). |
 
 ## CLI
-`variantshield contract validate|register|check|report`, `variantshield contract surface-keys --contract <id>` (prints secrets), `variantshield env-fingerprint <key>`. Exit codes: 0 ok, 1 invalid or violation, 2 usage/connection/auth, 3 incomplete or no data.
+`flag-bisect contract validate|register|check|report`, `flag-bisect contract surface-keys --contract <id>` (prints secrets), `flag-bisect env-fingerprint <key>`. Exit codes: 0 ok, 1 invalid or violation, 2 usage/connection/auth, 3 incomplete or no data.
 
 ## Incident bisection
 

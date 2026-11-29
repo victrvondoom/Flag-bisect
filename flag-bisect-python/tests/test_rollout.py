@@ -9,9 +9,9 @@ from typing import Any
 import httpx
 import pytest
 
-from rollout_guard import rollout
-from rollout_guard.client import FlagsmithClient, FlagsmithError
-from rollout_guard.plan import Plan, load_plan
+from flag_bisect_py import rollout
+from flag_bisect_py.client import FlagsmithClient, FlagsmithError
+from flag_bisect_py.plan import Plan, load_plan
 
 TOKEN = "test-token-do-not-print"
 ENV_KEY = "env-key"
@@ -198,7 +198,7 @@ def test_plan_changes__step_repeating_current_state__produces_no_write(tmp_path:
         ],
         tmp_path,
     )
-    from rollout_guard.client import StateRef
+    from flag_bisect_py.client import StateRef
 
     overrides = {SEGMENT_A: StateRef(id=2, path="/p/2/", enabled=False, segment_id=SEGMENT_A)}
 
@@ -304,7 +304,7 @@ def test_main__missing_token__exits_with_usage_error(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Given no FLAGSMITH_TOKEN in the environment
-    from rollout_guard.cli import main
+    from flag_bisect_py.cli import main
 
     monkeypatch.delenv("FLAGSMITH_TOKEN", raising=False)
 
@@ -316,7 +316,7 @@ def test_main__missing_token__exits_with_usage_error(
 
 def test_build_parser__api_url_after_command__is_read(tmp_path: Path) -> None:
     # Given a run command that sets the API URL
-    from rollout_guard.cli import _build_parser
+    from flag_bisect_py.cli import _build_parser
 
     # When the arguments are parsed
     args = _build_parser().parse_args(

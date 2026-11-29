@@ -3,7 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 /**
  * Canonical subject identity.
  *
- * - A trusted backend (the authentication layer) knows the customer's internal id. It calls the VariantShield identity issuer
+ * - A trusted backend (the authentication layer) knows the customer's internal id. It calls the Flag-bisect identity issuer
  *   once; the result is a pseudonymous subject reference derived with a server-side HMAC key, plus a short-lived signed token.
  * - Every surface uses the SAME subject reference as the Flagsmith identity, so Flagsmith's deterministic bucketing gives the
  *   same assignment in the same environment. No surface invents its own identifier.

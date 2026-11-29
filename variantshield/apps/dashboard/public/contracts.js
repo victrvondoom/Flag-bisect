@@ -28,7 +28,7 @@ export async function contractsView({ navigate }) {
       h("select", { id: "cversion", onchange: (e) => { sessionStorage.setItem(versionKey, e.target.value); rerender(); } }, [...current.versions].reverse().map((v) => h("option", { value: v, selected: v === selVersion }, `v${v}${v === current.latestVersion ? " (latest)" : ""}`))));
   }
   root.append(h("div", { class: "topbar" }, h("h1", {}, "Cross-Surface Contracts"), picker));
-  root.append(h("p", { class: "muted" }, "Checks that one Flagsmith experiment is implemented consistently across several application surfaces: same canonical subject, same assignment, a valid combination of feature values. Everything below is read from the VariantShield backend."));
+  root.append(h("p", { class: "muted" }, "Checks that one Flagsmith experiment is implemented consistently across several application surfaces: same canonical subject, same assignment, a valid combination of feature values. Everything below is read from the Flag-bisect backend."));
 
   const editor = manifestEditor(rerender);
   if (!current) {
@@ -100,7 +100,7 @@ const cellStatus = (cell) => {
 function matrix(rep) {
   const r = rep.report;
   const root = h("div", { class: "grid" });
-  if (r.unlinkedObservations) root.append(h("div", { class: "banner warn" }, `${r.unlinkedObservations} observation(s) carried no verifiable identity (IDENTITY_UNLINKED). They are excluded from this matrix and listed under Contract evidence; VariantShield never guesses a subject.`));
+  if (r.unlinkedObservations) root.append(h("div", { class: "banner warn" }, `${r.unlinkedObservations} observation(s) carried no verifiable identity (IDENTITY_UNLINKED). They are excluded from this matrix and listed under Contract evidence; Flag-bisect never guesses a subject.`));
   if (!r.subjects.length) return h("div", { class: "card" }, "No correlated subjects yet. Surfaces must report observations with a verified identity token.");
   const bad = (row) => row.cells.some((c) => c.state === "violation" || c.codes.some((x) => ["ASSIGNMENT_MISMATCH", "ENVIRONMENT_MISMATCH"].includes(x)));
   const only = h("input", { type: "checkbox", id: "only-diff", checked: r.subjects.some(bad) });

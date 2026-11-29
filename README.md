@@ -3,11 +3,11 @@
 [![CI](https://github.com/victrvondoom/Flag-bisect/actions/workflows/ci.yml/badge.svg)](https://github.com/victrvondoom/Flag-bisect/actions/workflows/ci.yml)
 ![Flagsmith](https://img.shields.io/badge/Flagsmith-self--hosted-4f46e5)
 ![Engine](https://img.shields.io/badge/evaluation-official%20Flagsmith%20engine-16a34a)
-![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
 **Predict who a flag change will hit. Catch the flag combinations nobody has ever run. When production breaks anyway, find the one change that did it, fix only that, and keep a tamper-evident record of every step.**
 
-Rollout Guard sits next to your self-hosted [Flagsmith](https://github.com/Flagsmith/flagsmith). It works only through Flagsmith's public API and Flagsmith's own evaluation engine, so Flagsmith stays the source of truth and is never modified.
+Flag-bisect sits next to your self-hosted [Flagsmith](https://github.com/Flagsmith/flagsmith). It works only through Flagsmith's public API and Flagsmith's own evaluation engine, so Flagsmith stays the source of truth and is never modified.
 
 > **Toggle Wars 2026**, the WeMakeDevs × Flagsmith Experimentation Hackathon, **Track 03: Build on Open Source Flagsmith.**
 > An independent community project: not an official Flagsmith product, and not endorsed by Flagsmith.
@@ -35,7 +35,7 @@ Rollout Guard sits next to your self-hosted [Flagsmith](https://github.com/Flags
 
 ## The 30-second version
 
-| Question | Usual answer | Rollout Guard |
+| Question | Usual answer | Flag-bisect |
 |---|---|---|
 | *If I change this targeting rule, who is affected?* | "Probably the VIPs." | The exact identities, why each one changes, and the blast radius. It's computed with Flagsmith's own engine before anything is saved. |
 | *Will this change create a combination of flags nobody has tested?* | Nobody knows. | Every flag-state **pair** the change would serve for the first time, and who would receive it. |
@@ -313,7 +313,7 @@ stateDiagram-v2
 sequenceDiagram
   autonumber
   participant App as Your servers
-  participant RG as Rollout Guard
+  participant RG as Flag-bisect
   participant FS as Flagsmith
   participant A as Person A
   participant B as Person B
@@ -372,7 +372,7 @@ flowchart LR
   class E1,E2,E3,E4,E5,E6 e
 ```
 
-`rollout-guard ledger verify` re-checks the chain and the signatures. An exported ledger can be checked offline against a head hash you stored elsewhere.
+`flag-bisect ledger verify` re-checks the chain and the signatures. An exported ledger can be checked offline against a head hash you stored elsewhere.
 
 | Tampering | Detected? |
 |---|---|
@@ -392,7 +392,7 @@ flowchart LR
   end
   APP["Your servers"] -- "flags for this user?" --> API
   APP -- "POST /api/bisect/signals<br/>outcome + flags served" --> RG
-  subgraph RG["Rollout Guard sidecar :8787"]
+  subgraph RG["Flag-bisect sidecar :8787"]
     REH["Rehearsal + Combination Atlas<br/>(Flagsmith engine, in process)"]
     SW["Flag Bisect agents<br/>Sentinel · Archivist · Profiler · Guardian<br/>Prober · Judge · Scribe"]
     LED[("SQLite<br/>incidents · probes · ledger")]
@@ -417,10 +417,10 @@ flowchart LR
 ## Quick start
 
 ```bash
-docker compose --profile demo up --build     # Flagsmith (published image) + Postgres + Rollout Guard + demo shop and shoppers
+docker compose --profile demo up --build     # Flagsmith (published image) + Postgres + Flag-bisect + demo shop and shoppers
 ```
 
-Open http://localhost:8787 for Rollout Guard and http://localhost:8000 for Flagsmith. More in [SETUP.md](SETUP.md).
+Open http://localhost:8787 for Flag-bisect and http://localhost:8000 for Flagsmith. More in [SETUP.md](SETUP.md).
 
 | Try this | Where |
 |---|---|
@@ -444,12 +444,12 @@ The evidence (logs, the full incident record, screenshots, image IDs) is in [`do
 | The shop, before and after | `curl -X POST localhost:8080/checkout -d '{"identity":"shopper-5"}'` | `HTTP 500` while the flag was on, `HTTP 200` after the fix. A shopper without a gift card: 200 throughout |
 | Outcome checked from Flagsmith's own API | `GET /api/v1/flags/` and the project's segments | `new_tax_engine` off, the other five changes on, 0 canary segments |
 | Earlier runs (older builds) | same stack, random-number failures | Same result. The shoppers use a fixed random seed, so these repeat the result; they are not independent samples. See the [evidence page](docs/evidence/live-run-2026-11-29/README.md) |
-| **GitHub Actions CI, on GitHub's own runners** (commit `422183c`, PR #8) | `.github/workflows/ci.yml` | **5 of 5 jobs passed**: the engine, dashboard and shop tests (2.0 min); rollout-guard on Python 3.11 and 3.13; compose validation; and **the whole stack end to end** with Flagsmith's published image and `drive_demo.py` (14.5 min). [Run 46244167913](https://github.com/victrvondoom/rollout-guard/actions/runs/46244167913) |
+| **GitHub Actions CI, on GitHub's own runners** (commit `422183c`, PR #8) | `.github/workflows/ci.yml` | **5 of 5 jobs passed**: the engine, dashboard and shop tests (2.0 min); flag-bisect-python on Python 3.11 and 3.13; compose validation; and **the whole stack end to end** with Flagsmith's published image and `drive_demo.py` (14.5 min). [Run 46244167913](https://github.com/victrvondoom/Flag-bisect/actions/runs/46244167913) |
 | Flagsmith's own web UI | A headless browser, signed in to the demo Flagsmith (version 2.295.2) | Its Features page shows `new_tax_engine` off and the other five on after the run. Screenshot: [`flagsmith-ui-features-after-run3.png`](docs/evidence/live-run-2026-11-29/flagsmith-ui-features-after-run3.png) |
 | Engine, API, shop and browser tests | `cd variantshield && npm ci && npm run check` | **357 tests, 0 failures** at the time of that run (392 today, with Rehearsal and the Combination Atlas added) (strict `tsc`, ESLint, all tests). Includes the approver identity tests, the sample shop's tests, the cluster-robust Judge tests, and the Incident Room browser journeys |
 | **Rehearsal vs the real Flagsmith server** (29 Nov 2026, image `flagsmith/flagsmith:latest`) | `node variantshield/scripts/rehearsal-live-check.ts` against a local, disposable Flagsmith with a real `VIP` segment (`lifetime_value > 1000`) | The environment document was read with a server-side key. Rehearsal **predicted 795 of 5,004** identities would change if VIP became `> 1500`. The change was then really made in Flagsmith, and the server's own evaluation of all 5,004 identities (`transient`, nothing stored) showed **exactly those 795** changed: 0 predicted-but-unchanged, 0 changed-but-unpredicted. A separate spot check matched 120 of 120 flag decisions at every threshold boundary (999/1000/1001, 1499/1500/1501, …). The live dashboard (1440 px and 390 px, no console errors), API, CLI gate (exit 1 at 15.89%) and ledger recording were also exercised against it |
-| Companion CLI, unit | `cd rollout-guard && pytest && ruff check src tests && mypy` | 15 tests pass; lint and strict types clean |
-| Companion CLI, **live** | `python3 rollout-guard/tests/live_check.py` against the running Flagsmith | 15 of 15 checks pass (after two bugs it found were fixed) |
+| Companion CLI, unit | `cd flag-bisect-python && pytest && ruff check src tests && mypy` | 15 tests pass; lint and strict types clean |
+| Companion CLI, **live** | `python3 flag-bisect-python/tests/live_check.py` against the running Flagsmith | 15 of 15 checks pass (after two bugs it found were fixed) |
 
 **Found by running and auditing, and fixed in this repository:**
 
@@ -457,7 +457,7 @@ The evidence (logs, the full incident record, screenshots, image IDs) is in [`do
 2. The demo's shoppers crashed on a single `ECONNRESET` from Flagsmith. That stopped all traffic and stalled the incident (the first attempt at run 2 failed this way; its log is kept). Reads now retry and a failed request is skipped.
 3. The `shoppers` container showed `unhealthy`, because it inherited a health check meant for another container.
 4. The old "use your own Flagsmith" command left out two required secrets, so the container exited at once. `variantshield/.env.example` was documented but missing.
-5. **rollout-guard had never worked on a real Flagsmith.** It crashed reading overrides and got HTTP 500 writing them. Its unit tests passed anyway, because the fake had been written from reading code. Both are fixed, the fake now matches the real server, and the live check passes.
+5. **flag-bisect-python had never worked on a real Flagsmith.** It crashed reading overrides and got HTTP 500 writing them. Its unit tests passed anyway, because the fake had been written from reading code. Both are fixed, the fake now matches the real server, and the live check passes.
 6. **The failures were a random number, not a real bug.** The demo now has a sample shop with a real regression, so a failure is an exception thrown by code a person can read.
 7. **The shop's first reports broke the demo, and only a real Flagsmith showed it.** Requests served before any flag existed were reported with no flags, which the API rightly rejects, and the reporter then retried the rejected batch forever, blocking every later batch. Both are fixed and tested (the first attempt at run 3 failed this way; its log is kept).
 8. **"Two people" was two names.** The approver was whatever name a request carried. With named approvers the server takes the person from the credential, so alice cannot approve her own proposal by claiming to be bob. This is tested through the API and the browser, and checked live by `drive_demo.py`.
@@ -504,12 +504,12 @@ The evidence (logs, the full incident record, screenshots, image IDs) is in [`do
 | `variantshield/packages/bisect/` | Flag Bisect: Sentinel, planner, Judge |
 | `variantshield/apps/api/` | The sidecar API: Rehearsal, incident and ledger routes |
 | `variantshield/apps/dashboard/` | Dashboard: Rehearsal (3D), Incident Room, Decision Ledger, and more |
-| `variantshield/apps/cli/` | `rollout-guard` CLI: `rehearsal check/audit`, `ledger verify/export`, contracts |
+| `variantshield/apps/cli/` | `flag-bisect` CLI: `rehearsal check/audit`, `ledger verify/export`, contracts |
 | `variantshield/apps/demo-shop/` | The sample shop with a real bug behind a flag |
 | `variantshield/scripts/` | `rehearsal-live-check.ts` (prediction vs reality), `readme-charts.ts` (these charts), benchmarks |
 | `variantshield/examples/ci/rehearsal.yml` | Opt-in GitHub Actions gate |
 | `flag-bisect-demo/` | Sidecar compose file, key bootstrap, `drive_demo.py`, demo recorder |
-| `rollout-guard/` | Python companion CLI for staged roll-outs with a snapshot to roll back to |
+| `flag-bisect-python/` | Python companion CLI for staged roll-outs with a snapshot to roll back to |
 | `flagsmith-changes/` | Optional patch that builds Flag Bisect into Flagsmith itself (not applied or run) |
 | `docs/evidence/` | Logs, incident records and screenshots from the 29 Nov 2026 live runs |
 | `docs/images/` | The charts and screenshot in this README |
@@ -522,11 +522,11 @@ The `variantshield/` folder also holds older experiment-reliability features (gu
 cd variantshield && npm ci && npm run check      # 392 tests: strict tsc, ESLint, unit, API, real-browser
 node scripts/readme-charts.ts                    # regenerate the README charts from the evidence and the engine
 python3 flag-bisect-demo/drive_demo.py           # live incident check; needs `docker compose --profile demo up`
-cd rollout-guard && pip install -e ".[dev]" && pytest && ruff check src tests && mypy
+cd flag-bisect-python && pip install -e ".[dev]" && pytest && ruff check src tests && mypy
 ```
 
 `npm run check` re-renders the PNGs in `variantshield/docs/screenshots/`. Run `git checkout -- variantshield/docs/screenshots` afterwards if you don't want those changes.
 
 ## Licence
 
-BSD-3-Clause. See [LICENSE](LICENSE). Rollout Guard is an independent community project. It is not an official Flagsmith product and is not endorsed by Flagsmith.
+MIT. See [LICENSE](LICENSE). The optional Flagsmith patch in `flagsmith-changes/` stays under Flagsmith's BSD-3-Clause licence where it changes Flagsmith's files (see [its note](flagsmith-changes/LICENSE-NOTE.md)). Flag-bisect is an independent community project. It is not an official Flagsmith product and is not endorsed by Flagsmith.

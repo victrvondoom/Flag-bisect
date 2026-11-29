@@ -2,7 +2,7 @@
 
 > **Context, added 29 Nov 2026.** This log was written in a fork of Flagsmith, so "this repository" and `api/` below mean that fork, which is not part of this repository. The "real Flagsmith" in these runs was built from the fork's source, **not** the published image. A run of the published, unmodified image with the one-command stack is in [`docs/evidence/`](../../docs/evidence/). The CI jobs named here ran in the fork. There is no CI configuration in this repository, so they cannot be re-checked here.
 
-Everything below was run on 2026-11-24 in the authoring sandbox. "Real Flagsmith" means Flagsmith built from the source in this repository (`api/`, Django 5.2, Python 3.13) on PostgreSQL 16, started with `runserver`, with two experiments and a second environment created through its own API. "Fake" means the in-process fake in `packages/flagsmith-adapter/src/testing/`. VariantShield ran with `NODE_ENV=production` and randomly generated 32-byte secrets (so the production secret checks were active), over real HTTP between all components.
+Everything below was run on 2026-11-24 in the authoring sandbox. "Real Flagsmith" means Flagsmith built from the source in this repository (`api/`, Django 5.2, Python 3.13) on PostgreSQL 16, started with `runserver`, with two experiments and a second environment created through its own API. "Fake" means the in-process fake in `packages/flagsmith-adapter/src/testing/`. Flag-bisect ran with `NODE_ENV=production` and randomly generated 32-byte secrets (so the production secret checks were active), over real HTTP between all components.
 
 ## Against a real Flagsmith
 
@@ -58,7 +58,7 @@ Everything below was run on 2026-11-24 in the authoring sandbox. "Real Flagsmith
 
 ## Incident Bisect against a real Flagsmith (2026-11-27)
 
-Flagsmith built from this repository's `api/` (Django 5.2, PostgreSQL 16, v1 versioning), environment "Production". VariantShield ran with `NODE_ENV=production` and random 32-byte secrets. Command: `node scripts/storefront.ts --rps 60 --auto --webhook <secret>`. Every live request asked Flagsmith's SDK endpoint (`/api/v1/identities/`) which flags the shopper gets, so the canary overrides were evaluated by Flagsmith itself; the shoppers' failure behaviour is the only synthetic part (hidden culprit `new_tax_engine`, 1% → 9%).
+Flagsmith built from this repository's `api/` (Django 5.2, PostgreSQL 16, v1 versioning), environment "Production". Flag-bisect ran with `NODE_ENV=production` and random 32-byte secrets. Command: `node scripts/storefront.ts --rps 60 --auto --webhook <secret>`. Every live request asked Flagsmith's SDK endpoint (`/api/v1/identities/`) which flags the shopper gets, so the canary overrides were evaluated by Flagsmith itself; the shoppers' failure behaviour is the only synthetic part (hidden culprit `new_tax_engine`, 1% → 9%).
 
 | Step | Result |
 |---|---|

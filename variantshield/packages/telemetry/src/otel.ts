@@ -2,7 +2,7 @@ import type { TelemetryEvent } from "./types.ts";
 
 /**
  * Maps an event to OpenTelemetry attributes. `feature_flag.key`, `feature_flag.result.variant`
- * follow the feature-flag semantic conventions (release candidate); everything VariantShield-specific
+ * follow the feature-flag semantic conventions (release candidate); everything Flag-bisect-specific
  * is namespaced under `variantshield.` so it can never collide with a future convention.
  */
 export function toOtelAttributes(e: TelemetryEvent): Record<string, string | number | boolean> {

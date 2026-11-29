@@ -5,7 +5,7 @@ import { environmentFingerprint, type FeatureValue } from "../../../packages/con
 
 /**
  * One application surface taking part in a cross-surface experiment contract.
- * Per request it: (1) asks VariantShield to verify the identity token (it never holds the signing secret and never trusts a bare id),
+ * Per request it: (1) asks Flag-bisect to verify the identity token (it never holds the signing secret and never trusts a bare id),
  * (2) asks FLAGSMITH which variant that canonical subject gets (no local bucketing), (3) resolves ITS OWN feature values from that
  * variant, (4) reports the observation. The feature mapping is what this surface's code actually implements; a faulty deploy is
  * simulated with /__config overrides.
@@ -66,7 +66,7 @@ export function createSurface(cfg: SurfaceConfig): { server: Server; faults: () 
   async function resolve(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const body = await readBody(req);
     const token = typeof body.identityToken === "string" ? body.identityToken : undefined;
-    // 1. Identity: verified by VariantShield, never guessed from anything the caller says.
+    // 1. Identity: verified by Flag-bisect, never guessed from anything the caller says.
     const verified = token ? (await vs("/api/identity/verify", { token, audience: cfg.contractId })).json : { valid: false, reason: "missing" };
     const subjectRef: string | null = verified.valid ? verified.subjectRef : null;
     // 2. Assignment: from Flagsmith, for the canonical subject, in this surface's environment.

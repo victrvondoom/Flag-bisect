@@ -1,16 +1,16 @@
-# VariantShield
+# Flag-bisect
 
 > **Where this fits.** This folder is the engine and dashboard behind **Flag Bisect**, the Track 3 entry of this repository. Start with the [top-level README](../README.md). The other features described below (reliability guardrails, contracts, decision ledger, assistant, MCP server) predate the hackathon opening or are side features, and are **not** part of the entry. The Flag Bisect sidecar is built from this folder, so it cannot be removed without breaking the demo.
 
 **Don't just find the winning variant. Prove that it is safe to ship.**
 
-VariantShield adds variant-level **reliability guardrails** to self-hosted [Flagsmith](https://flagsmith.com) experiments. Flagsmith tells you which variant converts better; VariantShield tells you whether that variant is operationally safe (payment failures, duplicate submissions, 5xx rate, p95 latency), shows both verdicts side by side with the evidence, and lets a human pause the experiment through Flagsmith's own API.
+Flag-bisect adds variant-level **reliability guardrails** to self-hosted [Flagsmith](https://flagsmith.com) experiments. Flagsmith tells you which variant converts better; Flag-bisect tells you whether that variant is operationally safe (payment failures, duplicate submissions, 5xx rate, p95 latency), shows both verdicts side by side with the evidence, and lets a human pause the experiment through Flagsmith's own API.
 
-> **Independent community project.** Not an official Flagsmith product and not endorsed by Flagsmith. It uses only Flagsmith's public REST and SDK endpoints and copies none of its code. Licensed BSD-3-Clause.
+> **Independent community project.** Not an official Flagsmith product and not endorsed by Flagsmith. It uses only Flagsmith's public REST and SDK endpoints and copies none of its code. Licensed MIT.
 
 ## New: Incident Bisect (Toggle Wars build)
 
-**Seven flags changed in 40 minutes and checkout errors jumped from 1% to 9%. Which flag?** VariantShield's incident swarm answers it without rolling everything back: a small Flagsmith canary segment gets subsets of the recent changes reverted, an always-valid sequential test reads each probe, and a Bayesian planner (which also catches two changes that only break together, and "it was not a flag") picks the next subset. A person approves the envelope before anything changes in Flagsmith, and a second person approves restoring the culprit for everyone.
+**Seven flags changed in 40 minutes and checkout errors jumped from 1% to 9%. Which flag?** Flag-bisect's incident swarm answers it without rolling everything back: a small Flagsmith canary segment gets subsets of the recent changes reverted, an always-valid sequential test reads each probe, and a Bayesian planner (which also catches two changes that only break together, and "it was not a flag") picks the next subset. A person approves the envelope before anything changes in Flagsmith, and a second person approves restoring the culprit for everyone.
 
 Run against a real self-hosted Flagsmith: six changes, culprit `new_tax_engine` named at 99.1% in 4 probes plus a confirmation, restored by two people, read back from Flagsmith, failure rate back to baseline, no segment left behind ([run log](docs/RUN_LOG.md#incident-bisect-against-a-real-flagsmith-2026-11-27)). Guide: [`docs/guides/BISECT.md`](docs/guides/BISECT.md).
 
@@ -58,7 +58,7 @@ See [`docs/guides/FLAGSMITH_SETUP.md`](docs/guides/FLAGSMITH_SETUP.md), [`SELF_H
 ```bash
 export FLAGSMITH_URL=http://localhost:8000 FLAGSMITH_ENVIRONMENT_KEY=... FLAGSMITH_ADMIN_API_KEY=...
 node scripts/verify-flagsmith.ts            # confirm the adapter works against your instance
-npm run serve                               # VariantShield on :8787
+npm run serve                               # Flag-bisect on :8787
 DEMO_EXPERIMENT_ID=<id> VARIANTSHIELD_URL=http://127.0.0.1:8787 VARIANTSHIELD_INGEST_KEY=... npm run demo:checkout
 node scripts/live-demo.ts --approve "PAUSE <id>"   # omit --approve to stop at the dry run
 ```
@@ -67,14 +67,14 @@ node scripts/live-demo.ts --approve "PAUSE <id>"   # omit --approve to stop at t
 
 * **Guardrail statuses:** `INSUFFICIENT_DATA`, `HEALTHY`, `WARNING`, `BREACH`, `RECOVERING`. A variant is only `HEALTHY` when every metric has enough samples; a breach needs the confidence interval of the difference to exclude zero; a clean window after a breach is `RECOVERING` until enough clean windows pass.
 * **Dual verdict outcomes:** `WINNER_AND_SAFE`, `WINNER_BUT_UNSAFE`, `HEALTHY_BUT_INCONCLUSIVE`, `INSUFFICIENT_EVIDENCE`, `REQUIRES_INVESTIGATION`. A higher conversion rate never promotes a variant by itself.
-* **Verdict A is Flagsmith's.** VariantShield reads `chance_to_win` and credible intervals from Flagsmith and applies a visible win rule (Flagsmith's sample floors, chance to win >= 0.95, interval above zero). It never recomputes statistics.
+* **Verdict A is Flagsmith's.** Flag-bisect reads `chance_to_win` and credible intervals from Flagsmith and applies a visible win rule (Flagsmith's sample floors, chance to win >= 0.95, interval above zero). It never recomputes statistics.
 * **Telemetry never guesses the variant.** Events carry the variant Flagsmith assigned; events without one are stored as `missing`/`unknown_variant` and flagged, never attributed. Attribute names follow the [OpenTelemetry feature-flag conventions](https://opentelemetry.io/docs/specs/semconv/registry/attributes/feature-flag/).
 
 Details and diagrams: [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md). Integrating your own app: [`docs/guides/INTEGRATION.md`](docs/guides/INTEGRATION.md).
 
 ## Cross-surface experiment contracts
 
-Declare how one experiment must behave across web, mobile, payment and risk services in a versioned YAML/JSON contract, propagate a pseudonymous signed identity, and let VariantShield flag assignment mismatches, environment mismatches, unlinked identities, version skew, invalid feature combinations and missing or stale surfaces. It reuses Flagsmith's own assignment; it never buckets users. Guide: [`docs/guides/CONTRACTS.md`](docs/guides/CONTRACTS.md). API: [`docs/API.md`](docs/API.md). Example: [`examples/checkout-journey.contract.yaml`](examples/checkout-journey.contract.yaml). Dashboard: `#/contracts`. VariantShield is an independent open-source project, not an official Flagsmith product.
+Declare how one experiment must behave across web, mobile, payment and risk services in a versioned YAML/JSON contract, propagate a pseudonymous signed identity, and let Flag-bisect flag assignment mismatches, environment mismatches, unlinked identities, version skew, invalid feature combinations and missing or stale surfaces. It reuses Flagsmith's own assignment; it never buckets users. Guide: [`docs/guides/CONTRACTS.md`](docs/guides/CONTRACTS.md). API: [`docs/API.md`](docs/API.md). Example: [`examples/checkout-journey.contract.yaml`](examples/checkout-journey.contract.yaml). Dashboard: `#/contracts`. Flag-bisect is an independent open-source project, not an official Flagsmith product.
 
 ## Decision memory, assistant and MCP
 
@@ -101,7 +101,7 @@ The **Decision Ledger** (`#/ledger`) remembers what was known and who decided wh
 
 ## Configuration
 
-Copy [`.env.example`](.env.example). Required in production (24+ random characters each; weak values are refused): `VARIANTSHIELD_ADMIN_TOKEN`, `VARIANTSHIELD_INGEST_KEY`, `VARIANTSHIELD_IDENTITY_SECRET`, `VARIANTSHIELD_IDENTITY_ISSUER_KEY`. Optional: `VARIANTSHIELD_VIEWER_TOKEN`, `VARIANTSHIELD_LEDGER_KEY`, `VARIANTSHIELD_ALLOW_SELF_APPROVAL`, `VARIANTSHIELD_IDENTITY_TOKEN_SECRET`, `VARIANTSHIELD_TRUST_PROXY`, `VARIANTSHIELD_MAX_OBSERVATIONS_PER_CONTRACT`, `VARIANTSHIELD_HISTORY_RETENTION_DAYS`. Surfaces use per-surface keys (`variantshield contract surface-keys`). For Flagsmith: `FLAGSMITH_URL`, `FLAGSMITH_ENVIRONMENT_KEY`, and `FLAGSMITH_ADMIN_API_KEY` or `FLAGSMITH_ADMIN_TOKEN` (server-side only). Others: `PORT`, `HOST`, `VARIANTSHIELD_DB_PATH`, `CORS_ORIGINS`, `RETENTION_DAYS`, `VARIANTSHIELD_DEMO_MODE`, `GUARDRAIL_CONFIG_JSON`.
+Copy [`.env.example`](.env.example). Required in production (24+ random characters each; weak values are refused): `VARIANTSHIELD_ADMIN_TOKEN`, `VARIANTSHIELD_INGEST_KEY`, `VARIANTSHIELD_IDENTITY_SECRET`, `VARIANTSHIELD_IDENTITY_ISSUER_KEY`. Optional: `VARIANTSHIELD_VIEWER_TOKEN`, `VARIANTSHIELD_LEDGER_KEY`, `VARIANTSHIELD_ALLOW_SELF_APPROVAL`, `VARIANTSHIELD_IDENTITY_TOKEN_SECRET`, `VARIANTSHIELD_TRUST_PROXY`, `VARIANTSHIELD_MAX_OBSERVATIONS_PER_CONTRACT`, `VARIANTSHIELD_HISTORY_RETENTION_DAYS`. Surfaces use per-surface keys (`flag-bisect contract surface-keys`). For Flagsmith: `FLAGSMITH_URL`, `FLAGSMITH_ENVIRONMENT_KEY`, and `FLAGSMITH_ADMIN_API_KEY` or `FLAGSMITH_ADMIN_TOKEN` (server-side only). Others: `PORT`, `HOST`, `VARIANTSHIELD_DB_PATH`, `CORS_ORIGINS`, `RETENTION_DAYS`, `VARIANTSHIELD_DEMO_MODE`, `GUARDRAIL_CONFIG_JSON`.
 
 ## Verification status (what was actually run)
 

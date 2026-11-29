@@ -1,4 +1,4 @@
-"""Command line: `rollout-guard run PLAN` and `rollout-guard rollback SNAPSHOT`.
+"""Command line: `flag-bisect-py run PLAN` and `flag-bisect-py rollback SNAPSHOT`.
 
 Both commands are dry-runs unless `--apply` is given. The API token is read from
 FLAGSMITH_TOKEN and is never printed.
@@ -13,9 +13,9 @@ from pathlib import Path
 
 import httpx
 
-from rollout_guard import rollout
-from rollout_guard.client import FlagsmithClient, FlagsmithError
-from rollout_guard.plan import load_plan
+from flag_bisect_py import rollout
+from flag_bisect_py.client import FlagsmithClient, FlagsmithError
+from flag_bisect_py.plan import load_plan
 
 DEFAULT_API_URL = "http://localhost:8000/api/v1"
 DEFAULT_SNAPSHOT_DIR = Path("snapshots")
@@ -31,7 +31,7 @@ def _confirm(prompt: str, assume_yes: bool) -> bool:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    # --api-url is given after the command name, e.g. `rollout-guard run plan.yaml --api-url ...`.
+    # --api-url is given after the command name, e.g. `flag-bisect-py run plan.yaml --api-url ...`.
     api_url = argparse.ArgumentParser(add_help=False)
     api_url.add_argument(
         "--api-url",
@@ -39,7 +39,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help=f"Flagsmith API base URL (default: $FLAGSMITH_API_URL or {DEFAULT_API_URL}).",
     )
     parser = argparse.ArgumentParser(
-        prog="rollout-guard",
+        prog="flag-bisect-py",
         description="Roll a Flagsmith flag out in steps, with a snapshot to roll back to.",
     )
     commands = parser.add_subparsers(dest="command", required=True)

@@ -3,7 +3,7 @@ import { runTraffic } from "./traffic.ts";
 import { mulberry32 } from "../packages/guardrail-engine/src/fixtures.ts";
 
 /**
- * Drives the end-to-end demo against a RUNNING stack: real Flagsmith, VariantShield API, checkout demo.
+ * Drives the end-to-end demo against a RUNNING stack: real Flagsmith, Flag-bisect API, checkout demo.
  * It never pauses an experiment on its own: pass --approve "PAUSE <id>" to act as the human who confirms.
  */
 const { values } = parseArgs({ options: {

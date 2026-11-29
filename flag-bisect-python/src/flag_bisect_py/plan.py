@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from rollout_guard.client import FlagsmithError
+from flag_bisect_py.client import FlagsmithError
 
 
 @dataclass(frozen=True)

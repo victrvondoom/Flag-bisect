@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Run rollout-guard against a LIVE Flagsmith and check what it did.
+"""Run flag-bisect-py against a LIVE Flagsmith and check what it did.
 
 This is an integration check, not a unit test (pytest does not collect it). It needs a running Flagsmith
 and a Master API key. It creates its own scratch feature and two scratch segments, runs the real
-`rollout-guard` command line, and then verifies every step through a *different* Flagsmith endpoint than the
-one rollout-guard reads, so it does not just check the tool against itself. It deletes what it created.
+`flag-bisect-py` command line, and then verifies every step through a *different* Flagsmith endpoint than the
+one flag-bisect-py reads, so it does not just check the tool against itself. It deletes what it created.
 
     export FLAGSMITH_URL=http://localhost:8000          # no /api/v1 suffix
     export FLAGSMITH_ENVIRONMENT_KEY=<client-side key>
     export FLAGSMITH_TOKEN=<Master API key>
-    python3 rollout-guard/tests/live_check.py
+    python3 flag-bisect-python/tests/live_check.py
 
 Checks:
   1. dry run prints the plan and changes nothing
@@ -37,9 +37,9 @@ from typing import Any
 URL = os.environ.get("FLAGSMITH_URL", "").rstrip("/")
 ENV_KEY = os.environ.get("FLAGSMITH_ENVIRONMENT_KEY", "")
 TOKEN = os.environ.get("FLAGSMITH_TOKEN", "")
-FEATURE = "rollout_guard_live_check"
+FEATURE = "flag_bisect_py_live_check"
 SEGMENTS = ("rg-live-check-staff", "rg-live-check-beta")
-CLI = shutil.which("rollout-guard") or str(Path(sys.executable).with_name("rollout-guard"))
+CLI = shutil.which("flag-bisect-py") or str(Path(sys.executable).with_name("flag-bisect-py"))
 
 
 def api(method: str, path: str, body: Any = None) -> Any:
@@ -60,7 +60,7 @@ def api(method: str, path: str, body: Any = None) -> Any:
 
 
 def future_state(feature_id: int) -> tuple[bool, dict[int, bool]]:
-    """Read the feature through the `__future__` endpoint (not the one rollout-guard uses)."""
+    """Read the feature through the `__future__` endpoint (not the one flag-bisect-py uses)."""
     state = api("GET", f"/api/__future__/environments/{ENV_KEY}/features/{feature_id}/")
     return state["environment_default"]["enabled"], {
         override["segment"]["id"]: override["enabled"]
@@ -103,7 +103,7 @@ def main() -> int:
     print(f"Flagsmith {URL}: environment #{environment_id} in project {project_id}")
 
     feature_id = segment_ids = None
-    work = Path(tempfile.mkdtemp(prefix="rollout-guard-live-"))
+    work = Path(tempfile.mkdtemp(prefix="flag-bisect-py-live-"))
     try:
         # --- set up scratch data -------------------------------------------------------------------------
         found = [
@@ -122,7 +122,7 @@ def main() -> int:
                 {
                     "name": FEATURE,
                     "default_enabled": False,
-                    "description": "rollout-guard live check (safe to delete)",
+                    "description": "flag-bisect-py live check (safe to delete)",
                 },
             )["id"]
         )

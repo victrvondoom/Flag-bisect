@@ -2,7 +2,7 @@
 
 **Hackathon:** Toggle Wars, the Flagsmith Experimentation Hackathon
 **Track:** 03, Build on Open Source Flagsmith
-**Repository:** https://github.com/victrvondoom/rollout-guard (public)
+**Repository:** https://github.com/victrvondoom/Flag-bisect (public)
 **Demo video (under 3 minutes):** TO BE ADDED BY THE TEAM. The script is in [DEMO_SCRIPT.md](DEMO_SCRIPT.md).
 **Team (1 to 4, each registered on WeMakeDevs):** TO BE ADDED BY THE TEAM.
 
@@ -31,7 +31,7 @@ Either run the demo as it is, or point the sidecar at their own Flagsmith:
 2. Give it the Flagsmith URL, the environment's client-side key and a Master API key, plus four secrets and, optionally, one token per approver (`variantshield/.env.example` lists them).
 3. Make their servers `POST` each request's outcome and the flags it was served to `/api/bisect/signals`. `variantshield/apps/demo-shop/src/main.ts` is a complete, short example.
 
-The exact commands, the first-run walkthrough and a troubleshooting table are in [SETUP.md](SETUP.md). BSD-3-Clause licence.
+The exact commands, the first-run walkthrough and a troubleshooting table are in [SETUP.md](SETUP.md). MIT licence.
 
 ## The problem
 
@@ -63,11 +63,11 @@ Evidence, with raw logs and screenshots: [`docs/evidence/live-run-2026-11-29/`](
 | The sample shop during and after the incident | `HTTP 500` for a gift-card shopper while the flag was on, `HTTP 200` after the fix |
 | Result checked from Flagsmith's own API afterwards | `new_tax_engine` off, the other five changes on, no canary segment left |
 | `cd variantshield && npm ci && npm run check` | 357 tests, 0 failures |
-| GitHub Actions CI on GitHub's runners (commit `422183c`) | 5 of 5 jobs passed, including the whole stack end to end with Flagsmith's published image (14.5 min). [Run 46244167913](https://github.com/victrvondoom/rollout-guard/actions/runs/46244167913) |
-| `cd rollout-guard && pytest && ruff check src tests && mypy` | 15 tests pass; clean |
-| `rollout-guard/tests/live_check.py` against the live Flagsmith | 15 of 15 (after two bugs it found were fixed) |
+| GitHub Actions CI on GitHub's runners (commit `422183c`) | 5 of 5 jobs passed, including the whole stack end to end with Flagsmith's published image (14.5 min). [Run 46244167913](https://github.com/victrvondoom/Flag-bisect/actions/runs/46244167913) |
+| `cd flag-bisect-python && pytest && ruff check src tests && mypy` | 15 tests pass; clean |
+| `flag-bisect-python/tests/live_check.py` against the live Flagsmith | 15 of 15 (after two bugs it found were fixed) |
 
-Running it found and fixed ten problems (see the evidence page). The most important: with a real bug, the Judge treated requests as independent and called a probe healed that had not reverted the culprit; and rollout-guard, the companion CLI, had never worked on a real Flagsmith.
+Running it found and fixed ten problems (see the evidence page). The most important: with a real bug, the Judge treated requests as independent and called a probe healed that had not reverted the culprit; and flag-bisect-python, the companion CLI, had never worked on a real Flagsmith.
 
 ## Known limits
 

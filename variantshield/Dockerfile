@@ -1,4 +1,4 @@
-# VariantShield API + dashboard, and the checkout demo (same image, different command).
+# Flag-bisect API + dashboard, and the checkout demo (same image, different command).
 # NODE_IMAGE lets a build use another copy of the same image when Docker Hub rate-limits.
 ARG NODE_IMAGE=node:22-bookworm-slim
 FROM ${NODE_IMAGE}

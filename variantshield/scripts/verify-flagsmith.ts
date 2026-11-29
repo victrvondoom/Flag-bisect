@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { FlagsmithClient, FlagsmithError } from "../packages/flagsmith-adapter/src/index.ts";
 
 /**
- * Verifies VariantShield's adapter against a REAL Flagsmith instance. Read-only by default.
+ * Verifies Flag-bisect's adapter against a REAL Flagsmith instance. Read-only by default.
  *   --lifecycle   also starts, pauses and resumes the experiment (changes its state in Flagsmith!)
  *   --events N    sends exposures and conversions for N synthetic identities
  */

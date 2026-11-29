@@ -466,7 +466,7 @@ export class BisectRuntime {
     const r = inc.data.remediation!;
     if (confirmation !== `REMEDIATE ${id}`) throw new HttpError(400, "confirmation_required", `Type exactly "REMEDIATE ${id}" to confirm`);
     if (typeof reason !== "string" || reason.trim().length < 5) throw new HttpError(400, "validation_failed", "A reason is required (at least 5 characters)");
-    if (!this.ctx.cfg.allowSelfApproval && r.proposedBy === actor) throw new HttpError(403, "self_approval_forbidden", "The remediation changes Flagsmith for everyone, so it needs a second person: approve as a different actor (X-VariantShield-Actor).");
+    if (!this.ctx.cfg.allowSelfApproval && r.proposedBy === actor) throw new HttpError(403, "self_approval_forbidden", "The remediation changes Flagsmith for everyone, so it needs a second person: approve as a different actor (X-Flag-bisect-Actor).");
     const ctl = this.control(inc.source);
     const culprits = inc.data.suspects.filter((s) => inc.data.conclusion!.ids.includes(s.id));
     appendEntry(this.ctx, { kind: "remediation.approved", subjectType: "incident", subjectId: String(id), actor, refSeq: r.proposedSeq, source: inc.source, summary: `Remediation for incident #${id} approved by ${actor} (proposed by ${r.proposedBy}). ${reason.trim().slice(0, 160)}`, payload: { restore: r.restore, reason: reason.trim() } });

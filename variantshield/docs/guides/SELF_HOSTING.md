@@ -2,7 +2,7 @@
 
 ## What you need
 
-* Node 22.18+ (or Docker). No database server: VariantShield stores its own state in SQLite (`VARIANTSHIELD_DB_PATH`, default `data/variantshield.db`).
+* Node 22.18+ (or Docker). No database server: Flag-bisect stores its own state in SQLite (`VARIANTSHIELD_DB_PATH`, default `data/variantshield.db`).
 * A self-hosted Flagsmith with experimentation enabled and the values in `FLAGSMITH_SETUP.md`.
 
 ## Run from source
@@ -24,11 +24,11 @@ Health checks: `GET /health` (liveness), `GET /ready` (database + a live Flagsmi
 ```bash
 cd variantshield
 cp .env.example .env                                    # set the two secrets and the Flagsmith keys
-docker compose up --build                               # VariantShield + demo, Flagsmith already running on the host
+docker compose up --build                               # Flag-bisect + demo, Flagsmith already running on the host
 docker compose -f compose.with-flagsmith.yaml up --build   # also starts Flagsmith from its published images
 ```
 
-`compose.with-flagsmith.yaml` mirrors Flagsmith's own `docker-compose.yml` (PostgreSQL 15.5, `docker.flagsmith.com/flagsmith/flagsmith:latest` for migrate and serve) and does not copy any Flagsmith code. VariantShield data persists in the `variantshield-data` volume; containers have health checks.
+`compose.with-flagsmith.yaml` mirrors Flagsmith's own `docker-compose.yml` (PostgreSQL 15.5, `docker.flagsmith.com/flagsmith/flagsmith:latest` for migrate and serve) and does not copy any Flagsmith code. Flag-bisect data persists in the `variantshield-data` volume; containers have health checks.
 
 ### Verification status
 

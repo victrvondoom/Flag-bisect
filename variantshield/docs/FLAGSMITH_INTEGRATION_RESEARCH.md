@@ -4,7 +4,7 @@
 
 Everything here was read from this repository's own source at the time of writing (`openapi.yaml`, `api/experimentation/*.py`, `docs/docs/experimentation/*`) and then **verified against a real Flagsmith API server** built from that source (see "Live verification"). Items I could not verify are marked.
 
-## Experiment API used by VariantShield
+## Experiment API used by Flag-bisect
 
 | Operation | Endpoint (under `/api/v1/environments/{environment_api_key}/`) | Notes |
 |---|---|---|
@@ -20,7 +20,7 @@ Everything here was read from this repository's own source at the time of writin
 
 * **Status values are lowercase: `created`, `running`, `paused`, `completed`.** (`openapi.yaml` `Status7a8Enum`; a filter description in the same file says `DRAFT, RUNNING, ...`, which is wrong.)
 * **Valid transitions** (`api/experimentation/models.py` `VALID_STATUS_TRANSITIONS`): created→running; running→paused|completed; paused→running|completed; completed→none. Resume is `start`.
-* **The served results payload is not the `ExperimentResults` schema** (`winner`, `significant`, `p_value`) shown in `openapi.yaml`. Flagsmith is Bayesian and serves per-variant `chance_to_win`/credible intervals. VariantShield therefore *reads* those numbers and derives "winner" with a visible rule (see below). It never recomputes statistics.
+* **The served results payload is not the `ExperimentResults` schema** (`winner`, `significant`, `p_value`) shown in `openapi.yaml`. Flagsmith is Bayesian and serves per-variant `chance_to_win`/credible intervals. Flag-bisect therefore *reads* those numbers and derives "winner" with a visible rule (see below). It never recomputes statistics.
 * Auth for the Management API is `Authorization: Api-Key <key>` (master API key) or `Authorization: Token <token>`. The `Token` form was exercised live.
 * A "Flagsmith database" warehouse is a connection of type `postgres` with `config {"source": "flagsmith_database"}` (the `flagsmith` type is for Flagsmith Cloud's managed store). Without it `POST /api/v1/events/` returns 404 `This environment does not store events in Flagsmith.`
 
@@ -30,7 +30,7 @@ A treatment is reported as winner only when, on the first metric: every variant 
 
 ## OpenTelemetry attributes
 
-Verified at <https://opentelemetry.io/docs/specs/semconv/registry/attributes/feature-flag/> (release candidate): `feature_flag.key`, `feature_flag.result.variant`, `feature_flag.result.value`; `feature_flag.variant` is deprecated. VariantShield emits `feature_flag.key` and `feature_flag.result.variant` (only when the assignment is valid), plus `error.type` and `http.response.status_code` where applicable. Everything else is namespaced `variantshield.*`.
+Verified at <https://opentelemetry.io/docs/specs/semconv/registry/attributes/feature-flag/> (release candidate): `feature_flag.key`, `feature_flag.result.variant`, `feature_flag.result.value`; `feature_flag.variant` is deprecated. Flag-bisect emits `feature_flag.key` and `feature_flag.result.variant` (only when the assignment is valid), plus `error.type` and `http.response.status_code` where applicable. Everything else is namespaced `variantshield.*`.
 
 ## Live verification (real Flagsmith, built from this repo's source)
 
@@ -44,6 +44,6 @@ A real Flagsmith API (Django, PostgreSQL 16, `EXPERIMENTATION_ENABLED=true`) was
 
 Not verified: Flagsmith Cloud, the ClickHouse/Databricks warehouse paths, local (server-side) evaluation (Flagsmith documents experiments as remote-evaluation only), the `docker.flagsmith.com` images (no Docker daemon in the authoring sandbox), and the full JS/Node SDK experiment methods (the adapter uses the REST endpoints those SDKs use).
 
-## What VariantShield adds beyond native Flagsmith
+## What Flag-bisect adds beyond native Flagsmith
 
-Flagsmith answers "which variant converts better?". VariantShield answers "is that variant safe to ship?": per-variant operational guardrails (payment failures, duplicate submissions, 5xx, p95 latency) from application telemetry, evaluated independently of conversion, shown beside Flagsmith's result with the evidence behind both, plus a human-approved, audited, state-verified pause. It does not duplicate the statistics engine, Feature Health, release-pipeline gates or the coding-agent setup guide.
+Flagsmith answers "which variant converts better?". Flag-bisect answers "is that variant safe to ship?": per-variant operational guardrails (payment failures, duplicate submissions, 5xx, p95 latency) from application telemetry, evaluated independently of conversion, shown beside Flagsmith's result with the evidence behind both, plus a human-approved, audited, state-verified pause. It does not duplicate the statistics engine, Feature Health, release-pipeline gates or the coding-agent setup guide.

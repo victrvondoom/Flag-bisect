@@ -27,7 +27,7 @@ export interface Telemetry {
 
 export const noopTelemetry: Telemetry = { emit: () => {}, flush: async () => {} };
 
-/** Sends events to the VariantShield ingest API. Server-side only; the ingest key never reaches a browser. */
+/** Sends events to the Flag-bisect ingest API. Server-side only; the ingest key never reaches a browser. */
 export function createTelemetry(opts: { url: string; ingestKey: string; experimentId: string | null; featureKey: string; fetch?: typeof fetch; now?: () => number; onError?: (e: unknown) => void }): Telemetry {
   const doFetch = opts.fetch ?? fetch;
   const now = opts.now ?? Date.now;

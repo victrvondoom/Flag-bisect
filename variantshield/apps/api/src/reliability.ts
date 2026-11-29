@@ -75,7 +75,7 @@ export async function verdictFor(ctx: Ctx, plan: Plan, source: SourceFilter): Pr
   } else if (plan.flagsmithExperimentId === null) {
     error = { kind: "not_linked", message: "This plan is not linked to a Flagsmith experiment." };
   } else {
-    error = { kind: "config", message: "Flagsmith is not configured on this VariantShield instance." };
+    error = { kind: "config", message: "Flagsmith is not configured on this Flag-bisect instance." };
   }
   const verdict = dualVerdict({ experiment: summary, guardrails: report, flagsmithStatus: status, baselineVariant: plan.controlVariant });
   if (error) verdict.caveats.push(`Flagsmith data unavailable: ${error.message}`);

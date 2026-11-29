@@ -19,7 +19,7 @@ const app = document.getElementById("app");
 let config = { product: "full", identity: "self-declared" };
 const BISECT_ROUTES = new Set(["#/incidents", "#/integration"]);
 const routes = () => (config.product === "bisect" ? ROUTES.filter((r) => BISECT_ROUTES.has(r[0])) : ROUTES);
-const brand = () => (config.product === "bisect" ? "FLAG BISECT" : "VARIANTSHIELD");
+const brand = () => (config.product === "bisect" ? "FLAG BISECT" : "FLAG-BISECT");
 const byCredential = () => config.identity === "credential";
 
 function login(message) {
@@ -59,7 +59,7 @@ async function render() {
         h("button", { class: "ghost", "aria-label": "Switch colour theme", onclick: (e) => { const order = ["system", "dark", "light"]; const n = order[(order.indexOf(theme()) + 1) % 3]; theme(n); e.currentTarget.textContent = `Theme: ${n}`; } }, `Theme: ${theme()}`))));
   const main = h("main", { id: "main" }, h("p", { class: "muted", role: "status" }, `Loading ${title}…`));
   app.replaceChildren(h("div", { class: "shell" }, nav, main));
-  document.title = `${title} · ${config.product === "bisect" ? "Flag Bisect" : "VariantShield"}`;
+  document.title = `${title} · ${config.product === "bisect" ? "Flag Bisect" : "Flag-bisect"}`;
   try {
     main.replaceChildren(await view({ navigate: (to) => { if (location.hash === to) render(); else location.hash = to; }, onLeave: (f) => cleanups.push(f) }));
   } catch (e) {

@@ -1,10 +1,10 @@
 # Integrating your application
 
-You need two things: take the variant from Flagsmith, and tell VariantShield what happened to that identity.
+You need two things: take the variant from Flagsmith, and tell Flag-bisect what happened to that identity.
 
 ## 1. Get the real assignment
 
-Use the Flagsmith SDK or identities API and keep the value it returns. Do **not** infer the variant from a URL, user agent or UI. If Flagsmith is unreachable, send the event *without* a variant: VariantShield counts it as unattributed and raises a data-quality flag instead of blaming a variant.
+Use the Flagsmith SDK or identities API and keep the value it returns. Do **not** infer the variant from a URL, user agent or UI. If Flagsmith is unreachable, send the event *without* a variant: Flag-bisect counts it as unattributed and raises a data-quality flag instead of blaming a variant.
 
 ## 2. Send telemetry (server-side)
 
@@ -29,7 +29,7 @@ Use the Flagsmith SDK or identities API and keep the value it returns. Do **not*
 
 ## 3. Report to Flagsmith as usual
 
-Send `$flag_exposure` (value = variant key) and your conversion event (`checkout_completed`) to Flagsmith's events URL so Flagsmith can compute its own result. VariantShield only reads those results.
+Send `$flag_exposure` (value = variant key) and your conversion event (`checkout_completed`) to Flagsmith's events URL so Flagsmith can compute its own result. Flag-bisect only reads those results.
 
 A complete reference implementation is `apps/checkout-demo/src/server.ts` and `instrument.ts`.
 

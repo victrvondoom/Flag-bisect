@@ -22,7 +22,7 @@ node scripts/live-demo.ts --users 900 --window 45000
 | # | Step | Where it happens |
 |---|---|---|
 | 1 | Start self-hosted Flagsmith | `compose.with-flagsmith.yaml` or your instance |
-| 2 | Connect VariantShield | Command Center shows "Flagsmith Management API reachable" |
+| 2 | Connect Flag-bisect | Command Center shows "Flagsmith Management API reachable" |
 | 3 | Import / inspect the checkout experiment | `Import experiments from Flagsmith` |
 | 4 | Variants assigned | Flagsmith identities endpoint; visible in the demo page and `identity assignments` output |
 | 5-7 | Run traffic; exposures, conversions and telemetry captured | `live-demo.ts` phase 1; Observatory |
@@ -35,7 +35,7 @@ node scripts/live-demo.ts --users 900 --window 45000
 
 ## Talking points
 
-* Flagsmith decides the winner; VariantShield decides whether it is safe. They are shown separately.
+* Flagsmith decides the winner; Flag-bisect decides whether it is safe. They are shown separately.
 * "Insufficient data" is a first-class answer. Nothing is called healthy without samples.
 * No button does anything automatically; pause needs a typed confirmation and is verified afterwards.
 * Simulation is always labelled and never mixed with real telemetry.

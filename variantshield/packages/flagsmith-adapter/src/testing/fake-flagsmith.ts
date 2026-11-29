@@ -1,6 +1,6 @@
 /**
  * CONTRACT DOUBLE, NOT FLAGSMITH.
- * A tiny HTTP server that mimics the Flagsmith endpoints VariantShield uses, built from the response shapes and
+ * A tiny HTTP server that mimics the Flagsmith endpoints Flag-bisect uses, built from the response shapes and
  * transition rules in Flagsmith's own source (api/experimentation/*.py, openapi.yaml). Use it for tests and offline
  * development only. Anything that reaches a dashboard through it must be labelled as coming from a double.
  */

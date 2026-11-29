@@ -1,6 +1,6 @@
 # Security policy
 
-VariantShield is an independent community project, not an official Flagsmith product.
+Flag-bisect is an independent community project, not an official Flagsmith product.
 
 ## Reporting a vulnerability
 
@@ -18,7 +18,7 @@ Please do not open a public issue. Use GitHub's private vulnerability reporting 
 | Brute force | Failed authentication is throttled per client **before** any credential is compared (10 failures, then one attempt per 5 s, `429 too_many_auth_failures`). Production refuses secrets under 24 characters or with fewer than 10 distinct characters. |
 | Flooding and storage | Observation quotas are charged per observation, not per request; each contract is capped (`VARIANTSHIELD_MAX_OBSERVATIONS_PER_CONTRACT`, default 500000, then `429`). Retention purges events, observations (`RETENTION_DAYS`) and findings, drift and configuration snapshots (`VARIANTSHIELD_HISTORY_RETENTION_DAYS`). `observedAt` may be at most 60 s ahead of the server clock. |
 | CPU exhaustion | Report evaluation is linear in the data (it was quadratic), reports are cached for 5 s and invalidated on any change, report responses list at most 500 subjects (violations first), heavy reads are rate limited, and Flagsmith re-verification is capped at 50 lookups or 8 s. |
-| Decision ledger | Append-only (database triggers refuse UPDATE and DELETE), hash-chained and HMAC-signed with a server-side key (`VARIANTSHIELD_LEDGER_KEY`). A decision is official only after a different named actor approves it with a typed confirmation and a reason; approval after the facts changed needs an explicit acknowledgement that is recorded. Verification runs online or offline (`variantshield ledger verify`). |
+| Decision ledger | Append-only (database triggers refuse UPDATE and DELETE), hash-chained and HMAC-signed with a server-side key (`VARIANTSHIELD_LEDGER_KEY`). A decision is official only after a different named actor approves it with a typed confirmation and a reason; approval after the facts changed needs an explicit acknowledgement that is recorded. Verification runs online or offline (`flag-bisect ledger verify`). |
 | Assistant and MCP | The assistant is rule-based: no model, no network, no data leaves the server, and it cannot write. The MCP server is read-only unless `VARIANTSHIELD_MCP_ALLOW_PROPOSE=true` and an admin token are set, and then it can only create a proposal. Results are marked as untrusted data, control and bidirectional characters are stripped and sizes are capped. |
 | Privileged actions | Pause/resume/complete need the admin token **and** the exact typed confirmation (`PAUSE <id>`) **and** a reason, are rate limited, serialised per experiment, audited (including refusals that reach the control flow) and verified against Flagsmith afterwards. `dryRun` must be sent explicitly. Nothing runs automatically. |
 | PII | Telemetry rejects personal-data fields (`email`, `name`, `ip`, `userAgent`, ...) and any `identityId` containing characters outside `[A-Za-z0-9_-:.]`. Use an opaque or hashed identifier. |
@@ -31,11 +31,11 @@ Please do not open a public issue. Use GitHub's private vulnerability reporting 
 * The rate limiter is in-memory and per process; run one API instance or put a limiter in front.
 * The admin token is a single shared secret; there is no per-user identity beyond the self-declared actor name in the audit log.
 * The checkout demo's fault-injection endpoint is protected by a shared key and must never be exposed publicly.
-* TLS is not terminated by VariantShield; put it behind a reverse proxy.
+* TLS is not terminated by Flag-bisect; put it behind a reverse proxy.
 
 ## Reverse proxies
 
-Set `VARIANTSHIELD_TRUST_PROXY=true` only when VariantShield is reachable exclusively through a proxy you control that appends the real client address to `X-Forwarded-For`. The **last** hop is used. Without it every client behind the proxy shares one rate-limit and lockout bucket; with it enabled but exposed directly, clients can spoof their address.
+Set `VARIANTSHIELD_TRUST_PROXY=true` only when Flag-bisect is reachable exclusively through a proxy you control that appends the real client address to `X-Forwarded-For`. The **last** hop is used. Without it every client behind the proxy shares one rate-limit and lockout bucket; with it enabled but exposed directly, clients can spoof their address.
 
 ## Residual risks (not eliminated)
 

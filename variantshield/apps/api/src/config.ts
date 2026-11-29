@@ -22,7 +22,7 @@ export interface AppConfig {
    * caller-supplied `x-variantshield-actor` header. Empty means the older mode: one shared admin token and self-declared names.
    */
   approvers: { name: string; token: string }[];
-  /** `bisect` shows only the Flag Bisect screens. `full` shows every VariantShield screen. */
+  /** `bisect` shows only the Flag Bisect screens. `full` shows every Flag-bisect screen. */
   product: "bisect" | "full";
   /** Trust the last X-Forwarded-For hop as the client address (only behind a proxy you control). */
   trustProxy: boolean;

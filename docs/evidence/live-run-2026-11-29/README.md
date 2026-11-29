@@ -161,20 +161,20 @@ Run 1's screenshot ([`incident-room-resolved-old-build.png`](run1/incident-room-
 | 3 | `docker compose ps` in run 1 | `shoppers` showed `unhealthy`: it inherited a health check that probes an API that runs in another container | `healthcheck: disable: true` for that service |
 | 4 | Audit | `variantshield/.env.example` was documented but never committed | Added |
 | 5 | Testing the documented command | The README's "use your own Flagsmith" command omitted two required secrets, so the container exited at once (`VARIANTSHIELD_IDENTITY_SECRET is required when NODE_ENV=production`) | Corrected in `SETUP.md`. The corrected command was run: the container became healthy and connected to Flagsmith |
-| 6 | Live check of rollout-guard | `rollout-guard` could not read overrides from a real Flagsmith: `feature_segment` is an integer link id, not an object (it crashed with `AttributeError`) | `rollout-guard/src/rollout_guard/client.py` reads the feature-segments link too, and follows pages |
-| 7 | Live check of rollout-guard | It could not write overrides: `PATCH /features/featurestates/{id}/` without `environment` in the body returned HTTP 500 (`KeyError: 'environment'` in Flagsmith) | The client repeats the environment id for overrides. The test fake now rejects the old body like Flagsmith does |
+| 6 | Live check of flag-bisect-python | `flag-bisect-python` could not read overrides from a real Flagsmith: `feature_segment` is an integer link id, not an object (it crashed with `AttributeError`) | `flag-bisect-python/src/flag_bisect_py/client.py` reads the feature-segments link too, and follows pages |
+| 7 | Live check of flag-bisect-python | It could not write overrides: `PATCH /features/featurestates/{id}/` without `environment` in the body returned HTTP 500 (`KeyError: 'environment'` in Flagsmith) | The client repeats the environment id for overrides. The test fake now rejects the old body like Flagsmith does |
 | 8 | Run 3, first attempt | The sample shop reported requests with no flags (before any flag existed), the sidecar rejected them (400), and the reporter retried the rejected batch forever | `apps/demo-shop`: skip empty-flag reports, drop 4xx-rejected batches. Tested |
 | 9 | Run 3, second attempt | With identity-correlated failures the Judge called a non-culprit probe healed, because it treated requests as independent | `packages/bisect/src/judge.ts` `clusterRateVariance`, used by `runtime.ts`. Regression tests reproduce the case |
 | 10 | Review | The approver identity was a name in a request header, so "two people" was two names | `VARIANTSHIELD_APPROVERS`: the server takes the person from the credential. Tested through the API and a browser, and live (alice claiming to be bob is refused) |
 
 Bugs 6 and 7 were invisible to the unit tests, because the fake had been written from reading code, not from a real server.
 
-## rollout-guard against the live Flagsmith
+## flag-bisect-python against the live Flagsmith
 
-Companion CLI, not the entry. File: [`rollout-guard-live-check.txt`](rollout-guard-live-check.txt), produced by
-[`rollout-guard/tests/live_check.py`](../../../rollout-guard/tests/live_check.py). It creates a scratch flag and two scratch segments, runs the
+Companion CLI, not the entry. File: [`flag-bisect-python-live-check.txt`](flag-bisect-python-live-check.txt), produced by
+[`flag-bisect-python/tests/live_check.py`](../../../flag-bisect-python/tests/live_check.py). It creates a scratch flag and two scratch segments, runs the
 real command line (dry run, apply, rollback, and two refusal cases), checks every step through a different Flagsmith endpoint
-than the one rollout-guard reads, and deletes what it made.
+than the one flag-bisect-python reads, and deletes what it made.
 
 | Attempt | Result |
 |---|---|

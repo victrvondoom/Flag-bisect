@@ -2,11 +2,11 @@
  * Live incident demo against a REAL Flagsmith. Nothing here is simulated except the shoppers' behaviour.
  *
  *  1. Creates (or reuses) six flags in the Flagsmith project and resets them.
- *  2. Registers a signed environment webhook to VariantShield (FLAG_UPDATED -> Archivist), if --webhook is given.
+ *  2. Registers a signed environment webhook to Flag-bisect (FLAG_UPDATED -> Archivist), if --webhook is given.
  *  3. Sends 15 minutes of backdated healthy traffic, then changes six flags as an operator would (Flagsmith's own API).
  *  4. Live traffic: every request asks Flagsmith's SDK endpoint which flags this identity gets (so the swarm's canary
  *     segment overrides are evaluated by Flagsmith itself), fails or succeeds according to a hidden culprit, and is
- *     reported to VariantShield with the flags it was served.
+ *     reported to Flag-bisect with the flags it was served.
  *  5. Optionally approves the envelope as one person and the remediation as two people, then waits for RESOLVED.
  *
  * Usage:
@@ -58,7 +58,7 @@ async function fs(method: string, path: string, body?: unknown, sdk = false): Pr
 async function vs(method: string, path: string, body: unknown, headers: Record<string, string>): Promise<any> {
   const res = await fetch(VS + path, { method, headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
   const text = await res.text();
-  if (!res.ok) throw new Error(`VariantShield ${method} ${path}: ${res.status} ${text.slice(0, 300)}`);
+  if (!res.ok) throw new Error(`Flag-bisect ${method} ${path}: ${res.status} ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : null;
 }
 const as = (actor: string): Record<string, string> => ({ authorization: `Bearer ${VS_ADMIN}`, "x-variantshield-actor": actor });
@@ -79,7 +79,7 @@ for (const f of FLAGS) {
   await fs("PATCH", `/api/__future__/environments/${ENV_KEY}/features/${id}/`, { environment_default: { enabled: f.before.enabled, value: typed(f.before.value) } });
 }
 for (const s of (await fs("GET", `/api/v1/projects/${project}/segments/?page_size=100`)).results ?? []) if (/^vs-canary-/.test(s.name)) await fs("DELETE", `/api/v1/projects/${project}/segments/${s.id}/`);
-await sleep(12_000); // let VariantShield's flag watcher see the reset state before the deploy
+await sleep(12_000); // let Flag-bisect's flag watcher see the reset state before the deploy
 log(`Flags ready: ${[...ids].map(([n, i]) => `${n}#${i}`).join(", ")}. Hidden culprit: ${culprit.join(" + ")}.`);
 
 if (HOOK) {

@@ -11,7 +11,7 @@ const simBadge = (yes) => (yes ? chip("SIM", "SIMULATION") : null);
 export async function commandCenter({ navigate }) {
   const [o, board] = await Promise.all([api("GET", "/api/overview"), api("GET", "/api/board")]);
   const root = h("div", { class: "grid" });
-  if (!o.flagsmith.configured) root.append(h("div", { class: "banner warn" }, "Flagsmith is not configured. Set FLAGSMITH_URL, FLAGSMITH_ENVIRONMENT_KEY and a Management API key on the VariantShield server. Real experiments, verdicts and control stay unavailable until then; simulation still works."));
+  if (!o.flagsmith.configured) root.append(h("div", { class: "banner warn" }, "Flagsmith is not configured. Set FLAGSMITH_URL, FLAGSMITH_ENVIRONMENT_KEY and a Management API key on the Flag-bisect server. Real experiments, verdicts and control stay unavailable until then; simulation still works."));
   const fs = o.flagsmith;
   const conn = h("div", { class: "card" }, h("header", {}, h("h2", {}, "Flagsmith connection"), chip(fs.health.state === "ok" ? "ok" : fs.health.state === "not_configured" ? "none" : "error", fs.health.state)),
     h("dl", { class: "kv" }, h("dt", {}, "API URL"), h("dd", {}, fs.baseUrl || "not set"), h("dt", {}, "Environment key"), h("dd", {}, fs.environmentKey || "not set"), h("dt", {}, "Management credential"), h("dd", {}, fs.adminConfigured ? "configured (server-side only)" : "missing"), h("dt", {}, "Status"), h("dd", {}, fs.health.message)),
@@ -248,7 +248,7 @@ export async function verdictRoom({ navigate }) {
   root.append(h("div", { class: "grid g2" },
     h("div", { class: "card" }, h("header", {}, h("h2", {}, "Verdict A · Experiment result"), chip(a.state)), h("p", { class: "muted" }, `Source: ${r.provenance.experiment}. Flagsmith's own statistics, not recomputed here.`),
       h("p", {}, a.reason), a.summary ? h("dl", { class: "kv" }, h("dt", {}, "Winner"), h("dd", {}, a.winner || "none"), h("dt", {}, "Lift"), h("dd", {}, a.summary.lift || "n/a"), h("dt", {}, "Chance to win"), h("dd", {}, Object.entries(a.summary.chanceToWin).map(([k, x]) => `${k} ${(x * 100).toFixed(1)}%`).join(", ") || "n/a"), h("dt", {}, "Results as of"), h("dd", {}, a.summary.asOf || "n/a"), h("dt", {}, "Flagsmith status"), h("dd", {}, r.flagsmithStatus)) : null),
-    h("div", { class: "card" }, h("header", {}, h("h2", {}, "Verdict B · Operational reliability"), chip(b.status)), h("p", { class: "muted" }, "Source: VariantShield telemetry, evaluated independently of conversion."), h("p", {}, b.reason),
+    h("div", { class: "card" }, h("header", {}, h("h2", {}, "Verdict B · Operational reliability"), chip(b.status)), h("p", { class: "muted" }, "Source: Flag-bisect telemetry, evaluated independently of conversion."), h("p", {}, b.reason),
       h("dl", { class: "kv" }, h("dt", {}, "Variants judged"), h("dd", {}, b.subjectVariants.join(", ") || "none"), ...b.variants.flatMap((x) => [h("dt", {}, x.variantKey), h("dd", {}, x.status)])))));
   root.append(h("div", { class: "card" }, h("header", {}, h("h2", {}, "Evidence"), h("span", { class: "muted" }, "time range, sample counts and thresholds behind each verdict")), h("ul", { class: "evidence" }, v.evidence.map((l) => h("li", { class: "mono" }, l)))));
   root.append(h("div", { class: "card" }, h("h3", {}, "Caveats"), h("ul", {}, v.caveats.map((c) => h("li", {}, c)))));
@@ -269,7 +269,7 @@ export async function control({ navigate }) {
   let status;
   try { status = await api("GET", `/api/control/${plan.id}/status`); } catch (e) { root.append(errBanner(e)); return root; }
   root.append(h("div", { class: "banner" }, h("div", { class: "row" }, chip(status.status || "unknown", `Flagsmith status: ${status.status ?? "unknown"}`), plan.isSimulation ? chip("SIM", "SIMULATION: no Flagsmith call is made") : chip("ok", "LIVE: calls Flagsmith")),
-    h("p", { class: "muted" }, "Nothing here runs automatically. Every action is a dry run first, then needs a typed confirmation and a reason. After the call VariantShield re-reads Flagsmith and verifies the new state.")));
+    h("p", { class: "muted" }, "Nothing here runs automatically. Every action is a dry run first, then needs a typed confirmation and a reason. After the call Flag-bisect re-reads Flagsmith and verifies the new state.")));
   const result = h("div", {});
   const ALLOWED = { pause: ["running"], resume: ["paused"], complete: ["running", "paused"] };
   const run = async (action, dryRun, extra) => {

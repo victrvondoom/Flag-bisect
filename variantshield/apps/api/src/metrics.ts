@@ -13,7 +13,7 @@ export function inc(name: string, labels: Record<string, string> = {}, by = 1): 
 }
 
 export function render(extra: Record<string, number> = {}): string {
-  const lines: string[] = ["# VariantShield metrics (independent open-source project, not an official Flagsmith product)"];
+  const lines: string[] = ["# Flag-bisect metrics (independent open-source project, not an official Flagsmith product)"];
   for (const [k, v] of [...counters.entries()].sort()) lines.push(`variantshield_${k} ${v}`);
   lines.push(`variantshield_event_loop_delay_p99_seconds ${(loop.percentile(99) / 1e9).toFixed(6)}`);
   lines.push(`variantshield_event_loop_delay_max_seconds ${(loop.max / 1e9).toFixed(6)}`);

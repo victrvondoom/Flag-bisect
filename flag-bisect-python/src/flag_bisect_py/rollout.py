@@ -14,8 +14,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from rollout_guard.client import FlagsmithClient, FlagsmithError, StateRef
-from rollout_guard.plan import Plan, Step
+from flag_bisect_py.client import FlagsmithClient, FlagsmithError, StateRef
+from flag_bisect_py.plan import Plan, Step
 
 SNAPSHOT_VERSION = 1
 
@@ -170,7 +170,7 @@ def run(
             report(f"  {line}")
         report("Rolled back to the snapshot.")
         raise
-    report(f"Rollout complete. Rollback any time with: rollout-guard rollback {snapshot_path}")
+    report(f"Rollout complete. Rollback any time with: flag-bisect-py rollback {snapshot_path}")
     return snapshot_path
 
 

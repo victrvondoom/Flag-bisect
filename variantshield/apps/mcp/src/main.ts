@@ -2,7 +2,7 @@ import { createInterface } from "node:readline";
 import { createMcpHandler, type Api } from "./server.ts";
 
 /**
- * Starts the VariantShield MCP server on stdio.
+ * Starts the Flag-bisect MCP server on stdio.
  *   VARIANTSHIELD_URL                  default http://127.0.0.1:8787
  *   VARIANTSHIELD_MCP_TOKEN            the viewer (read-only) or admin token. Prefer the viewer token.
  *   VARIANTSHIELD_MCP_ALLOW_PROPOSE    "true" exposes propose_decision (needs an admin token)
@@ -19,7 +19,7 @@ const api: Api = async (method, path, body) => {
   const res = await fetch(base + path, { method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-variantshield-actor": actor }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
   const t = await res.text();
   let json: unknown = null;
-  try { json = t ? JSON.parse(t) : null; } catch { json = { error: { code: "bad_response", message: "VariantShield returned a non-JSON response" } }; }
+  try { json = t ? JSON.parse(t) : null; } catch { json = { error: { code: "bad_response", message: "Flag-bisect returned a non-JSON response" } }; }
   return { status: res.status, json };
 };
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. VariantShield is an independent community project (not an official Flagsmith product).
+Thanks for helping. Flag-bisect is an independent community project (not an official Flagsmith product).
 
 ## Setup
 

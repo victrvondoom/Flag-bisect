@@ -8,7 +8,7 @@ A regression starts minutes after several flag changes went out. Teams roll ever
 
 ## What it does
 
-VariantShield builds a control group on demand. A small canary cohort (a Flagsmith `PERCENTAGE_SPLIT` segment) gets a **subset of the recent changes reverted** through segment overrides; everyone else keeps today's flags. If the canary heals, the culprit is in that subset. A Bayesian planner picks each next subset, and an always-valid sequential test decides each probe. Pairs of changes that only fail together are handled, and so is "none of these changes". Before anyone acts, a confirmation probe reverts exactly the suspected culprit.
+Flag-bisect builds a control group on demand. A small canary cohort (a Flagsmith `PERCENTAGE_SPLIT` segment) gets a **subset of the recent changes reverted** through segment overrides; everyone else keeps today's flags. If the canary heals, the culprit is in that subset. A Bayesian planner picks each next subset, and an always-valid sequential test decides each probe. Pairs of changes that only fail together are handled, and so is "none of these changes". Before anyone acts, a confirmation probe reverts exactly the suspected culprit.
 
 ## Where it stops for a person
 
@@ -56,7 +56,7 @@ stateDiagram-v2
 * **Hypotheses:** none, each change, each pair. A probe reverting set R heals under Hi iff i ∈ R, under Hij iff i ∈ R or j ∈ R, never under "none".
 * **Update:** Bayes' rule with a noisy channel (error 5%), as in noisy bisection (Horstein; Waeber, Frazier and Henderson 2013) and Google's flake-aware culprit finding (ICST 2023), which work over commits. Next R maximises mutual information; ties go to the smaller set.
 * **Per probe:** plug-in two-sample mSPRT (Johari, Pekelis and Walsh, arXiv:1512.04922) with τ = Δ (the regression size): healed when the evidence ratio ≥ 20 and the gap is positive; not healed when the gap's always-valid upper bound is below half of Δ; harmful when the canary is worse by 2 pp. Validity is asymptotic (plug-in variance).
-* **Cohorts** come from the flags each request reports, never from a hash VariantShield computes, so identity overrides or stale SDK caches simply drop out of both arms. Traffic in the first 30 s after a segment change is ignored.
+* **Cohorts** come from the flags each request reports, never from a hash Flag-bisect computes, so identity overrides or stale SDK caches simply drop out of both arms. Traffic in the first 30 s after a segment change is ignored.
 
 Measured on seeded synthetic incidents (`node scripts/bisect-bench.ts --seeds 200`, 10% canary, 3,000 requests per probe batch, 1% → 8% failures):
 
@@ -111,4 +111,4 @@ X-Ingest-Key: ...
 * Proportions only (success or failure); latency needs a different test. Sample sizes grow as 1/Δ², so small regressions on low traffic take long.
 * Interactions of three or more changes are not modelled; they show up as inconclusive.
 * Associations within a randomised canary, not proofs; each probe has a nominal 5% error rate and errors compound over probes, which is why the confirmation probe exists.
-* Single process, SQLite. The watcher's history starts when VariantShield starts.
+* Single process, SQLite. The watcher's history starts when Flag-bisect starts.

@@ -244,7 +244,7 @@ export class FlagsmithClient {
   async createPercentageSegment(name: string, percent: number): Promise<{ id: number; name: string }> {
     const { project } = await this.environment();
     const raw = (await this.request("POST", `${this.base}/api/v1/projects/${project}/segments/`, this.adminHeaders(), {
-      name, project, description: "Temporary canary created by VariantShield incident bisection. Safe to delete when the incident is closed.",
+      name, project, description: "Temporary canary created by Flag-bisect incident bisection. Safe to delete when the incident is closed.",
       rules: [{ type: "ALL", rules: [{ type: "ANY", rules: [], conditions: [{ property: "$.identity.key", operator: "PERCENTAGE_SPLIT", value: String(percent) }] }], conditions: [] }],
     })) as { id?: unknown; name?: unknown };
     if (typeof raw?.id !== "number") throw new FlagsmithError("contract", "Unexpected Flagsmith response: segment has no id", { detail: raw });

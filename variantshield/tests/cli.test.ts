@@ -27,7 +27,7 @@ before(async () => {
 });
 after(async () => { await new Promise<void>((r) => app.server.close(() => r())); app.ctx.db.close(); });
 
-describe("variantshield CLI", () => {
+describe("Flag-bisect CLI", () => {
   it("validate__example_manifest__exits_0_and_json_is_machine_readable", async () => {
     const r = await run(["contract", "validate", "--file", EXAMPLE, "--json"]);
     assert.equal(r.code, 0);
@@ -90,7 +90,7 @@ describe("variantshield CLI", () => {
   it("check__unreachable_server__exits_2", async () => {
     const r = await run(["contract", "check", "--contract", "x"], { VARIANTSHIELD_URL: "http://127.0.0.1:1" });
     assert.equal(r.code, 2);
-    assert.match(r.stderr, /Cannot reach VariantShield/);
+    assert.match(r.stderr, /Cannot reach Flag-bisect/);
   });
 
   it("register_then_check__a_real_workflow_through_the_api__nodata_exits_3_unless_allowed", async () => {

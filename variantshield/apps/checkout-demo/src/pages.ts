@@ -25,10 +25,10 @@ export function renderCheckout(variant: string, banner: string | null, noGuard =
   const label = v === "one_tap" ? "Pay ₹1,499 with one tap" : "Pay ₹1,499";
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checkout · VariantShield demo</title><link rel="stylesheet" href="/checkout.css"></head>
+<title>Checkout · Flag-bisect demo</title><link rel="stylesheet" href="/checkout.css"></head>
 <body data-variant="${esc(v)}"${noGuard ? ' data-no-guard="true"' : ""}>
 <main>
-  <p class="demo-banner" role="note">Demo store for VariantShield. No real payments are made.</p>
+  <p class="demo-banner" role="note">Demo store for Flag-bisect. No real payments are made.</p>
   ${banner ? `<p class="assignment-banner" role="note" data-testid="assignment-banner">${esc(banner)}</p>` : ""}
   <h1>Checkout</h1>
   <p class="summary">Order total <strong>₹1,499</strong> · 1 item</p>

@@ -1,8 +1,8 @@
-# rollout-guard (companion tool)
+# flag-bisect-py (companion tool)
 
-> **This is a standalone companion, not the hackathon entry.** The Track 3 project of this repository is **Flag Bisect**: see the [top-level README](../README.md). rollout-guard has unit tests against an in-memory fake, and on 29 Nov 2026 it was also run against a live Flagsmith, which found and fixed two bugs (see [Status](#status)).
+> **This is a standalone companion, not the hackathon entry.** The Track 3 project of this repository is **Flag Bisect**: see the [top-level README](../README.md). flag-bisect-py has unit tests against an in-memory fake, and on 29 Nov 2026 it was also run against a live Flagsmith, which found and fixed two bugs (see [Status](#status)).
 
-rollout-guard changes one feature flag in steps. It saves the flag's current state first, so you can go back if a step fails or you stop.
+flag-bisect-py changes one feature flag in steps. It saves the flag's current state first, so you can go back if a step fails or you stop.
 
 It works with a self-hosted Flagsmith server and uses only the public REST API.
 
@@ -23,7 +23,7 @@ Flagsmith can turn a flag on for a segment with one click. A safer release does 
 4. Check again.
 5. Turn it on for everyone.
 
-Doing this by hand is slow, and a mistake halfway through is hard to undo. rollout-guard reads a plan file, applies one step at a time, and can restore the starting state.
+Doing this by hand is slow, and a mistake halfway through is hard to undo. flag-bisect-py reads a plan file, applies one step at a time, and can restore the starting state.
 
 ## How it works
 
@@ -64,10 +64,10 @@ flowchart LR
 
 | Part | File | Job |
 | --- | --- | --- |
-| Command line | `src/rollout_guard/cli.py` | Reads commands and the API key. Prints results. |
-| Plan | `src/rollout_guard/plan.py` | Reads the YAML plan and rejects bad values before any call. |
-| Engine | `src/rollout_guard/rollout.py` | Builds the changes, takes snapshots, applies steps, restores. |
-| Client | `src/rollout_guard/client.py` | Makes the HTTP calls to Flagsmith. |
+| Command line | `src/flag_bisect_py/cli.py` | Reads commands and the API key. Prints results. |
+| Plan | `src/flag_bisect_py/plan.py` | Reads the YAML plan and rejects bad values before any call. |
+| Engine | `src/flag_bisect_py/rollout.py` | Builds the changes, takes snapshots, applies steps, restores. |
+| Client | `src/flag_bisect_py/client.py` | Makes the HTTP calls to Flagsmith. |
 
 ## The maths
 
@@ -151,8 +151,8 @@ You need three numbers and two keys:
 Needs Python 3.11 or newer.
 
 ```bash
-git clone https://github.com/victrvondoom/rollout-guard.git
-cd rollout-guard/rollout-guard
+git clone https://github.com/victrvondoom/Flag-bisect.git
+cd flag-bisect-python/flag-bisect-py
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
@@ -206,16 +206,16 @@ You need Docker with Compose v2.
 5. Build and run the tool, with a dry run first:
 
    ```bash
-   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml build rollout-guard
-   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml \
-     run --rm rollout-guard run /app/plans/my-plan.yaml
+   docker compose -f docker-compose.yml -f docker-compose.flag-bisect-python.yml build flag-bisect-py
+   docker compose -f docker-compose.yml -f docker-compose.flag-bisect-python.yml \
+     run --rm flag-bisect-py run /app/plans/my-plan.yaml
    ```
 
 6. Apply the plan with the same command plus `--apply`. To roll back, run:
 
    ```bash
-   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml \
-     run --rm rollout-guard rollback /app/snapshots/<file>.json --apply
+   docker compose -f docker-compose.yml -f docker-compose.flag-bisect-python.yml \
+     run --rm flag-bisect-py rollback /app/snapshots/<file>.json --apply
    ```
 
    Replace `<file>.json` with the newest file in your `snapshots/` folder.
@@ -243,31 +243,31 @@ cp examples/plan.yaml my-plan.yaml
 Show the changes without writing anything:
 
 ```bash
-rollout-guard run my-plan.yaml
+flag-bisect-py run my-plan.yaml
 ```
 
 Apply the plan, confirming each step:
 
 ```bash
-rollout-guard run my-plan.yaml --apply
+flag-bisect-py run my-plan.yaml --apply
 ```
 
 To use a different Flagsmith address, add `--api-url` after the command name, or set `FLAGSMITH_API_URL`:
 
 ```bash
-rollout-guard run my-plan.yaml --api-url http://localhost:8000/api/v1
+flag-bisect-py run my-plan.yaml --api-url http://localhost:8000/api/v1
 ```
 
 Apply the plan without asking, for example in a script:
 
 ```bash
-rollout-guard run my-plan.yaml --apply --yes
+flag-bisect-py run my-plan.yaml --apply --yes
 ```
 
 Restore the most recent snapshot:
 
 ```bash
-rollout-guard rollback "$(ls -t snapshots/*.json | head -1)" --apply
+flag-bisect-py rollback "$(ls -t snapshots/*.json | head -1)" --apply
 ```
 
 Without `--apply`, `rollback` only prints what it would restore.
@@ -304,7 +304,7 @@ Each step must change something. A step needs `environment_default`, or at least
 ```mermaid
 sequenceDiagram
     participant O as Operator
-    participant T as rollout-guard
+    participant T as flag-bisect-py
     participant F as Flagsmith API
     O->>T: run plan --apply
     T->>F: GET environment feature states
@@ -370,12 +370,12 @@ mypy
 | Ruff lint and format | Pass |
 | Mypy, strict | Pass |
 | Run against a live Flagsmith (29 Nov 2026) | **Pass: 15 of 15 checks** with `tests/live_check.py` |
-| Docker image and the Compose overlay (`Dockerfile`, `docker-compose.rollout-guard.yml`) | **Not built or run.** They need Flagsmith's own compose file, which I did not fetch |
+| Docker image and the Compose overlay (`Dockerfile`, `docker-compose.flag-bisect-python.yml`) | **Not built or run.** They need Flagsmith's own compose file, which I did not fetch |
 
 The live check creates a scratch flag and two scratch segments on a running Flagsmith, runs the real command line
 (dry run, apply, rollback, and two refusal cases), verifies every step through a *different* Flagsmith endpoint than the one
 the tool reads, and deletes what it made. Its output is in
-[`../docs/evidence/live-run-2026-11-29/rollout-guard-live-check.txt`](../docs/evidence/live-run-2026-11-29/rollout-guard-live-check.txt).
+[`../docs/evidence/live-run-2026-11-29/flag-bisect-python-live-check.txt`](../docs/evidence/live-run-2026-11-29/flag-bisect-python-live-check.txt).
 Run it yourself against any Flagsmith you can write to:
 
 ```bash
@@ -404,7 +404,7 @@ Not covered: environments with feature versioning (v2), Flagsmith Cloud, and Fla
 ## Project layout
 
 ```
-src/rollout_guard/
+src/flag_bisect_py/
   __main__.py  lets you run the package with python -m
   cli.py       command line
   plan.py      plan file reader and checks
@@ -414,9 +414,9 @@ tests/         tests against a fake server
 examples/      sample plan
 plans/         your plan files for Docker (the example is a template)
 Dockerfile                       builds the tool image
-docker-compose.rollout-guard.yml adds the tool to Flagsmith's compose stack
+docker-compose.flag-bisect-python.yml adds the tool to Flagsmith's compose stack
 ```
 
 ## Licence
 
-BSD-3-Clause, the same as the rest of this repository. See [`../LICENSE`](../LICENSE).
+MIT, the same as the rest of this repository. See [`../LICENSE`](../LICENSE).

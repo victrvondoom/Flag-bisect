@@ -33,15 +33,15 @@ jobs:
       # Strict tsc, ESLint, and every test (API, shop, CLI, and the browser journeys with two people).
       - run: npm run check
 
-  rollout-guard:
-    name: rollout-guard (Python ${{ matrix.python }})
+  flag-bisect-python:
+    name: flag-bisect-python (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
         python: ["3.11", "3.13"]
     defaults:
       run:
-        working-directory: rollout-guard
+        working-directory: flag-bisect-python
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

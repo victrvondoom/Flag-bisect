@@ -6,7 +6,7 @@ import { rehearsalCommand, REHEARSAL_USAGE } from "./rehearsal.ts";
 import { environmentFingerprint, parseContract, parseManifestText, type Contract, type ContractIssue } from "../../../packages/contracts/src/index.ts";
 
 /**
- * variantshield CLI.
+ * Flag-bisect CLI.
  *   contract validate --file x.yaml [--json]                 local schema + consistency checks (no network)
  *   contract register --file x.yaml                          publish a new immutable contract version
  *   contract check    --contract id [--version N] [--json]   re-verify with Flagsmith, persist findings, set the exit code
@@ -21,14 +21,14 @@ import { environmentFingerprint, parseContract, parseManifestText, type Contract
  * Environment: VARIANTSHIELD_URL (default http://127.0.0.1:8787), VARIANTSHIELD_ADMIN_TOKEN (never printed).
  */
 const USAGE = `Usage:
-  variantshield contract validate --file <manifest.yaml|json> [--json]
-  variantshield contract register --file <manifest> [--json]
-  variantshield contract check    --contract <id> [--version <n>] [--allow-incomplete] [--json]
-  variantshield contract report   --contract <id> [--version <n>] [--json]
-  variantshield contract surface-keys --contract <id> [--version <n>] [--json]   (prints secrets)
-  variantshield ledger verify [--file <export.json> [--expect-head <hash>]] [--json]
-  variantshield ledger export [--out <file.json>]
-  variantshield env-fingerprint <flagsmith client-side environment key>
+  flag-bisect contract validate --file <manifest.yaml|json> [--json]
+  flag-bisect contract register --file <manifest> [--json]
+  flag-bisect contract check    --contract <id> [--version <n>] [--allow-incomplete] [--json]
+  flag-bisect contract report   --contract <id> [--version <n>] [--json]
+  flag-bisect contract surface-keys --contract <id> [--version <n>] [--json]   (prints secrets)
+  flag-bisect ledger verify [--file <export.json> [--expect-head <hash>]] [--json]
+  flag-bisect ledger export [--out <file.json>]
+  flag-bisect env-fingerprint <flagsmith client-side environment key>
 ${REHEARSAL_USAGE}
 
 Environment: VARIANTSHIELD_URL, VARIANTSHIELD_ADMIN_TOKEN
@@ -89,7 +89,7 @@ async function api(method: string, path: string, body: unknown, o: Out): Promise
     if (res.status === 401) return fail(2, "The admin token was not accepted.", o);
     return { status: res.status, json };
   } catch (e) {
-    return fail(2, `Cannot reach VariantShield at ${base}: ${(e as Error).message}`, o);
+    return fail(2, `Cannot reach Flag-bisect at ${base}: ${(e as Error).message}`, o);
   }
 }
 

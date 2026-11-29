@@ -2,7 +2,7 @@
 
 Lets an assistant such as Claude Code read the same preserved context the dashboard shows, ask the rule-based assistant, and, only if you enable it, record a **proposal**. It cannot approve a decision, pause an experiment or change anything else.
 
-VariantShield is an independent community project, not an official Flagsmith product.
+Flag-bisect is an independent community project, not an official Flagsmith product.
 
 ## Set up
 

@@ -53,7 +53,7 @@ export function parseContract(input: unknown): ParseOutcome {
   const expKey = str(e, "key", "experiment", KEY);
   const flag = str(e, "assignment_flag", "experiment", KEY);
   const environment = str(e, "environment", "experiment", KEY);
-  const fp = e.environment_fingerprint === undefined ? null : typeof e.environment_fingerprint === "string" && /^[a-f0-9]{8,64}$/.test(e.environment_fingerprint) ? e.environment_fingerprint : (err("experiment.environment_fingerprint", "must be a lowercase hex string (see `variantshield env-fingerprint`)"), null);
+  const fp = e.environment_fingerprint === undefined ? null : typeof e.environment_fingerprint === "string" && /^[a-f0-9]{8,64}$/.test(e.environment_fingerprint) ? e.environment_fingerprint : (err("experiment.environment_fingerprint", "must be a lowercase hex string (see `flag-bisect env-fingerprint`)"), null);
   const fxid = e.flagsmith_experiment_id === undefined ? null : Number.isInteger(e.flagsmith_experiment_id) && (e.flagsmith_experiment_id as number) > 0 ? (e.flagsmith_experiment_id as number) : (err("experiment.flagsmith_experiment_id", "must be a positive integer"), null);
 
   // identity

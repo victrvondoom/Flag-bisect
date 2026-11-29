@@ -5,10 +5,10 @@ import { parse as parseYaml } from "yaml";
 import { environmentFingerprint } from "../packages/contracts/src/index.ts";
 
 /**
- * Drives the cross-surface contract demo against a RUNNING stack: VariantShield API, the four sample surfaces
+ * Drives the cross-surface contract demo against a RUNNING stack: Flag-bisect API, the four sample surfaces
  * (apps/surfaces) and a real Flagsmith. Subjects get their variant from Flagsmith; nothing here buckets or simulates.
  * Phases: A healthy deployment, B wrong payment route + retry policy on two surfaces, C a surface reporting a stale variant.
- * Exits 1 if VariantShield does not report what each phase should produce, so it doubles as a self-test.
+ * Exits 1 if Flag-bisect does not report what each phase should produce, so it doubles as a self-test.
  */
 const { values } = parseArgs({ options: { customers: { type: "string", default: "12" }, version: { type: "string", default: "1" }, tag: { type: "string", default: `${Date.now()}` } } });
 const env = process.env;

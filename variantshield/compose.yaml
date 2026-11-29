@@ -1,4 +1,4 @@
-# VariantShield alongside an EXISTING self-hosted Flagsmith (see docs/guides/SELF_HOSTING.md).
+# Flag-bisect alongside an EXISTING self-hosted Flagsmith (see docs/guides/SELF_HOSTING.md).
 # To start Flagsmith too, use:  docker compose -f compose.with-flagsmith.yaml up --build
 # Not exercised in the authoring sandbox (no Docker daemon): the file is YAML-validated only. See docs/guides/SELF_HOSTING.md.
 #

@@ -1,12 +1,12 @@
-# Adds the rollout-guard tool to the Flagsmith stack from the official compose file.
+# Adds the flag-bisect-py tool to the Flagsmith stack from the official compose file.
 #
 # Usage (from the folder that holds docker-compose.yml from Flagsmith):
-#   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml \
-#     run --rm rollout-guard run /app/plans/my-plan.yaml
+#   docker compose -f docker-compose.yml -f docker-compose.flag-bisect-python.yml \
+#     run --rm flag-bisect-py run /app/plans/my-plan.yaml
 #
 # The tool talks to the "flagsmith" service by its name on the shared network.
 services:
-  rollout-guard:
+  flag-bisect-py:
     build: .
     depends_on:
       flagsmith:

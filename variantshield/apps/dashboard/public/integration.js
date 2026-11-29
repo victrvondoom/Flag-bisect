@@ -13,7 +13,7 @@ export async function integrationView({ navigate }) {
   }
   const fl = d.flagsmith;
   const healthState = fl.health?.state ?? "unknown";
-  root.append(h("p", { class: "muted" }, "How this VariantShield instance is wired. It is read from the running backend. Secret values are never shown, only whether they are set. Change them with environment variables and restart."));
+  root.append(h("p", { class: "muted" }, "How this Flag-bisect instance is wired. It is read from the running backend. Secret values are never shown, only whether they are set. Change them with environment variables and restart."));
   if (d.demoMode) root.append(h("div", { class: "banner" }, "DEMO MODE: simulation scenarios are enabled and are always labelled SIMULATION."));
   if (d.secrets.ephemeral) root.append(h("div", { class: "banner warn" }, "Ephemeral development secrets are in use. They change on every restart. Set the VARIANTSHIELD_* secrets for anything persistent."));
 

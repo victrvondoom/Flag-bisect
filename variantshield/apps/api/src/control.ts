@@ -77,7 +77,7 @@ export async function runControl(ctx: Ctx, req: ControlRequest): Promise<Control
   try {
     if (plan.isSimulation) return await runSimulated(ctx, req, plan, spec);
     if (plan.flagsmithExperimentId === null) throw new HttpError(409, "not_linked", "This plan is not linked to a Flagsmith experiment");
-    if (!ctx.flagsmith) throw new HttpError(503, "flagsmith_not_configured", "Flagsmith is not configured on this VariantShield instance");
+    if (!ctx.flagsmith) throw new HttpError(503, "flagsmith_not_configured", "Flagsmith is not configured on this Flag-bisect instance");
     const id = plan.flagsmithExperimentId;
     const wouldCall = `POST /api/v1/environments/{environment_api_key}/experiments/${id}/${spec.endpoint}/`;
 

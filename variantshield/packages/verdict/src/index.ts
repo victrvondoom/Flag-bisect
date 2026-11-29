@@ -1,7 +1,7 @@
 import type { GuardrailReport, GuardrailStatus, MetricResult, VariantReport } from "../../guardrail-engine/src/index.ts";
 import { worstStatus } from "../../guardrail-engine/src/index.ts";
 
-/** Normalised view of Flagsmith's own experiment results. VariantShield never recomputes these. */
+/** Normalised view of Flagsmith's own experiment results. Flag-bisect never recomputes these. */
 export interface ExperimentResultSummary {
   asOf: string | null;
   isFinal: boolean;

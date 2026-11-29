@@ -1,4 +1,4 @@
-// Thin client for the VariantShield API. The admin token lives only in sessionStorage for this tab.
+// Thin client for the Flag-bisect API. The admin token lives only in sessionStorage for this tab.
 const KEY = "vs.token";
 const ACTOR = "vs.actor";
 export const session = {

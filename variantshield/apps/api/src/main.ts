@@ -22,7 +22,7 @@ purge();
 setInterval(purge, 3_600_000).unref();
 
 server.listen(cfg.port, cfg.host, () => {
-  console.log(`VariantShield API listening on http://${cfg.host}:${cfg.port}`);
+  console.log(`Flag-bisect API listening on http://${cfg.host}:${cfg.port}`);
   console.log(ctx.flagsmith ? `Flagsmith: ${JSON.stringify(ctx.flagsmith.describe())}` : "Flagsmith: not configured (set FLAGSMITH_URL, FLAGSMITH_ENVIRONMENT_KEY, FLAGSMITH_ADMIN_API_KEY)");
   if (cfg.ephemeralSecrets) {
     // Print only secrets this process generated: a secret the operator supplied must never reach the logs.

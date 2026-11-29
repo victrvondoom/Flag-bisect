@@ -49,7 +49,7 @@ export function observationDrift(prev: ContractObservation, next: ContractObserv
 export function silentSurfaces(contract: Contract, previouslyActive: ReadonlySet<string>, currentlyActive: ReadonlySet<string>): DriftRecord[] {
   return contract.surfaces.filter((s) => previouslyActive.has(s.id) && !currentlyActive.has(s.id)).map((s) => ({
     attribute: `surface.${s.id}.reporting`, previous: "reporting", current: "silent", severity: s.required ? "warning" : "info" as const, affectedSurfaces: [s.id],
-    message: `${s.id} reported earlier but has sent no observation in the current window. This may be low traffic, a deploy, or a real outage; VariantShield cannot tell which.`,
+    message: `${s.id} reported earlier but has sent no observation in the current window. This may be low traffic, a deploy, or a real outage; Flag-bisect cannot tell which.`,
     evidence: { contractId: contract.id, required: s.required },
   }));
 }

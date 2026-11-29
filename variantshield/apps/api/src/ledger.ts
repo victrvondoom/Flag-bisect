@@ -167,7 +167,7 @@ export function resolveDecision(ctx: Ctx, a: { seq: number; action: "approve" | 
   if (typeof a.reason !== "string" || a.reason.trim().length < 5) throw new HttpError(400, "validation_failed", "A reason is required (at least 5 characters)");
   if (decisionsFor(ctx, p.subjectType, p.subjectId).find((d) => d.proposal.seq === p.seq)?.resolution) throw new HttpError(409, "already_resolved", "This proposal was already approved or rejected");
   if (a.action === "approve" && !ctx.cfg.allowSelfApproval && p.actor === a.actor) {
-    throw new HttpError(403, "self_approval_forbidden", "A decision needs a second named actor to become official. Approve as a different actor (X-VariantShield-Actor), or set VARIANTSHIELD_ALLOW_SELF_APPROVAL=true for a single-operator instance.");
+    throw new HttpError(403, "self_approval_forbidden", "A decision needs a second named actor to become official. Approve as a different actor (X-Flag-bisect-Actor), or set VARIANTSHIELD_ALLOW_SELF_APPROVAL=true for a single-operator instance.");
   }
   const snap = p.payload.snapshot as Snapshot | undefined;
   const changed = a.action === "approve" && snap !== undefined && snap.fingerprint !== a.current.fingerprint;

@@ -5,12 +5,12 @@ import type { EnvironmentDocument, Proposal, RehearsalReport, GateResult, AuditF
 import { FlagsmithClient } from "../../../packages/flagsmith-adapter/src/index.ts";
 
 /**
- * rollout-guard rehearsal check|audit — READ-ONLY. Nothing in this module writes to Flagsmith.
+ * flag-bisect rehearsal check|audit — READ-ONLY. Nothing in this module writes to Flagsmith.
  * Exit codes: 0 pass · 1 gate failed (blast radius / strict audit) · 2 usage, invalid proposal, or unavailable evaluation data.
  */
-export const REHEARSAL_USAGE = `  rollout-guard rehearsal check  (--env <doc.json> | --live | --demo) (--proposal <p.json> | --demo-proposal <name>)
+export const REHEARSAL_USAGE = `  flag-bisect rehearsal check  (--env <doc.json> | --live | --demo) (--proposal <p.json> | --demo-proposal <name>)
                                  [--max-blast <pct>=15] [--max-novel-pairs <n>] [--strict] [--sample <n>=${DEFAULT_SAMPLE_SIZE}] [--json] [--out <report.json>] [--markdown <file>]
-  rollout-guard rehearsal audit  (--env <doc.json> | --live | --demo) [--strict] [--json] [--sarif <file>]
+  flag-bisect rehearsal audit  (--env <doc.json> | --live | --demo) [--strict] [--json] [--sarif <file>]
       --live reads the environment document from FLAGSMITH_URL with FLAGSMITH_SERVER_KEY (server-side key, read-only).
       demo proposals: ${Object.keys(demoProposals).join(", ")}`;
 
@@ -53,7 +53,7 @@ function loadProposal(v: Record<string, unknown>, fail: Fail): Proposal {
 export function markdownSummary(r: RehearsalReport, g: GateResult, maxBlast: number): string {
   const icon = g.recommendation === "BLOCK" ? "⛔" : g.recommendation === "REVIEW" ? "⚠️" : "✅";
   const lines = [
-    `### ${icon} Rollout Guard rehearsal: ${g.recommendation}`,
+    `### ${icon} Flag-bisect rehearsal: ${g.recommendation}`,
     `**${r.proposal.title ?? "Proposed change"}** — ${r.proposal.ops.join("; ")}`,
     "",
     `| Evaluated | Changing | Blast radius | Limit | Main cause |`,
@@ -96,7 +96,7 @@ export function sarif(findings: AuditFinding[], source: string): unknown {
     version: "2.1.0",
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
     runs: [{
-      tool: { driver: { name: "rollout-guard-rehearsal", informationUri: "https://github.com/victrvondoom/rollout-guard", rules: [...new Set(findings.map((f) => f.check))].map((id) => ({ id })) } },
+      tool: { driver: { name: "flag-bisect-rehearsal", informationUri: "https://github.com/victrvondoom/Flag-bisect", rules: [...new Set(findings.map((f) => f.check))].map((id) => ({ id })) } },
       results: findings.map((f) => ({ ruleId: f.check, level: level(f.severity), message: { text: `${f.title}: ${f.reason} Suggestion: ${f.suggestion} (evidence: ${f.basis})` }, locations: [{ logicalLocations: [{ name: f.subject, fullyQualifiedName: `${source}/${f.subject}` }] }] })),
     }],
   };

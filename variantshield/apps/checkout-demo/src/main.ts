@@ -19,6 +19,6 @@ const { server } = createDemoApp({
 server.listen(port, host, () => {
   console.log(`Checkout demo on http://${host}:${port}`);
   console.log(flagsmith ? "Variants served by Flagsmith." : "Flagsmith NOT configured: sessions have no assignment (set FLAGSMITH_URL and FLAGSMITH_ENVIRONMENT_KEY).");
-  console.log(telemetry === noopTelemetry ? "Telemetry disabled (set VARIANTSHIELD_URL and VARIANTSHIELD_INGEST_KEY)." : "Telemetry -> VariantShield.");
+  console.log(telemetry === noopTelemetry ? "Telemetry disabled (set VARIANTSHIELD_URL and VARIANTSHIELD_INGEST_KEY)." : "Telemetry -> Flag-bisect.");
   if (!env.DEMO_CONTROL_KEY) console.log(`Fault-injection key (ephemeral): ${controlKey}`);
 });

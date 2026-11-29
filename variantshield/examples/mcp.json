@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "variantshield": {
+    "flag-bisect": {
       "command": "node",
       "args": ["variantshield/apps/mcp/src/main.ts"],
       "env": {

@@ -1,12 +1,12 @@
 # Decision ledger, context and assistant
 
-One place that remembers **what was known, what was decided, by whom, and what has changed since**, for each experiment plan and each cross-surface contract. Open it from the dashboard (**Decision Ledger**), the CLI (`variantshield ledger ...`) or an MCP client ([MCP.md](MCP.md)).
+One place that remembers **what was known, what was decided, by whom, and what has changed since**, for each experiment plan and each cross-surface contract. Open it from the dashboard (**Decision Ledger**), the CLI (`flag-bisect ledger ...`) or an MCP client ([MCP.md](MCP.md)).
 
-"Official" here means one specific thing: a decision that one person proposed and a different person approved in this ledger. It does not make VariantShield an official Flagsmith product; it is an independent community project.
+"Official" here means one specific thing: a decision that one person proposed and a different person approved in this ledger. It does not make Flag-bisect an official Flagsmith product; it is an independent community project.
 
 ## The workflow
 
-1. **Experiments run.** Flagsmith assigns variants and computes its result. VariantShield adds the reliability verdict and, if a contract covers the same flag, the cross-surface status.
+1. **Experiments run.** Flagsmith assigns variants and computes its result. Flag-bisect adds the reliability verdict and, if a contract covers the same flag, the cross-surface status.
 2. **Facts are captured as they happen.** Plan approval changes, evidence snapshots, executed pause/resume/complete actions, contract registrations and contract status changes append ledger entries automatically. Dry runs and refusals stay in the audit table.
 3. **Someone asks.** The assistant answers from the stored records, with citations. "Should we ship this?" produces a **draft** (ship, hold, pause, rollback or extend) with a rationale.
 4. **A person proposes.** They record the draft, or their own decision, with a rationale. The proposal stores a snapshot of the facts it was based on and a fingerprint of them.
@@ -37,7 +37,7 @@ Simulated plans are recorded with `source: simulation` and shown with a SIM chip
 * **Append-only.** Database triggers refuse `UPDATE` and `DELETE` on the table.
 * **Hash chain.** Each hash covers the entry and the previous hash. Editing or removing an entry in the middle breaks every hash after it.
 * **Signed.** Each hash is signed with an HMAC key kept on the server (`VARIANTSHIELD_LEDGER_KEY`, derived from the identity secret if unset). Someone who can only write the database file cannot produce a chain that verifies.
-* **Verify:** `variantshield ledger verify` (online, checks signatures), the dashboard's **Verify now**, `GET /api/ledger/verify`, or offline with `variantshield ledger export --out l.json` then `variantshield ledger verify --file l.json` (chain only).
+* **Verify:** `flag-bisect ledger verify` (online, checks signatures), the dashboard's **Verify now**, `GET /api/ledger/verify`, or offline with `flag-bisect ledger export --out l.json` then `flag-bisect ledger verify --file l.json` (chain only).
 * **Key rotation:** put the new key in `VARIANTSHIELD_LEDGER_KEY` and keep the old one in `VARIANTSHIELD_LEDGER_KEY_PREVIOUS` so old entries still verify.
 
 What it cannot detect: **removal of the newest entries** (nothing later refers to them). Store the `head` hash somewhere else (the export and verify output print it) and check it with `--expect-head`. The `actor` is the name sent by the caller, so it is as trustworthy as the admin credential; put SSO in front for real attribution. The ledger is never purged by retention.
