@@ -48,7 +48,7 @@ Link: TO BE ADDED
 | Ruff lint and format | Pass |
 | Mypy, strict | Pass |
 | Clean install from the package | Pass |
-| Run against a live Flagsmith | Done by the author before submission: see the demo |
+| Run against a live Flagsmith | NOT YET RUN. Run it and update this row before submitting. |
 
 The tests use an in-memory fake of the API, so they do not need Docker.
 
