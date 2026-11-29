@@ -240,3 +240,49 @@ dialog::backdrop { background: rgba(3, 5, 10, .66); backdrop-filter: blur(3px); 
 select { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 /* Long explanatory chips (wiring hints) wrap instead of widening the page. */
 .room > .row .chip, .sims .chip { white-space: normal; max-width: 100%; }
+
+/* ---------- Rehearsal ---------- */
+.pf { display: flex; flex-direction: column; gap: var(--sp-4); }
+.pf-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-3); transition: opacity var(--dur) var(--ease); }
+.pf-stats.pending { opacity: .55; }
+.pf-stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4); }
+.pf-stat.bad { border-color: var(--bad); background: var(--bad-bg); }
+.pf-stat.warn { border-color: var(--warn); background: var(--warn-bg); }
+.pf-stat.ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.pf-big { font-size: var(--t-2xl); font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.pf-verdict { color: var(--fg-2); }
+.pf-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--sp-4); align-items: start; }
+.pf-plot { padding: var(--sp-3); }
+.pf-tools { flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.pf-tools input[type=search] { min-width: 210px; }
+.pf-canvas { display: block; width: 100%; height: min(62vh, 560px); background: radial-gradient(ellipse at 50% 40%, var(--panel-2), var(--panel)); border-radius: var(--r-md); cursor: grab; touch-action: none; }
+.pf-canvas:focus-visible { outline: none; box-shadow: var(--ring); }
+.pf-legend { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--t-sm); color: var(--fg-2); margin-top: var(--sp-2); }
+.pf-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.pf-k { display: inline-block; width: 10px; height: 10px; }
+.pf-k.un { background: var(--s0); border-radius: 50%; width: 5px; height: 5px; opacity: .7; }
+.pf-k.lost { background: var(--bad); }
+.pf-k.gain { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid var(--ok); }
+.pf-k.chg { background: var(--warn); transform: rotate(45deg) scale(.85); }
+.pf-k.plane-b { width: 16px; height: 0; border-top: 2px dashed var(--muted); }
+.pf-k.plane-p { width: 16px; height: 0; border-top: 2px solid var(--accent); }
+.pf-side { position: sticky; top: var(--sp-4); max-height: calc(100vh - 2 * var(--sp-4)); overflow: auto; }
+.pf-side h3 { margin-top: 0; }
+.pf-side h4 { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--t-sm); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.pf-ladder { border-left: 2px solid var(--line-2); padding: 4px 0 4px var(--sp-3); margin-bottom: var(--sp-2); }
+.pf-ladder.chg { border-left-color: var(--bad); }
+.tag.pf-lost { background: var(--bad-bg); color: var(--bad); }
+.tag.pf-gain { background: var(--ok-bg); color: var(--ok); }
+.pf-grid { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.pf-bar { display: grid; grid-template-columns: 140px 1fr 60px; gap: var(--sp-2); align-items: center; margin: 6px 0; font-size: var(--t-sm); }
+.pf-track { height: 8px; background: var(--panel-3); border-radius: var(--r-pill); overflow: hidden; }
+.pf-fill { display: block; height: 100%; background: var(--bad); border-radius: var(--r-pill); }
+.pf-num { width: 70px; }
+.pf-out { font-variant-numeric: tabular-nums; min-width: 70px; }
+.pf-custom input[type=range] { flex: 1; min-width: 180px; }
+button.chipbtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+@media (max-width: 1100px) { .pf-main { grid-template-columns: 1fr; } .pf-side { position: static; max-height: none; } }
+@media (max-width: 560px) { .pf-canvas { height: 380px; } .pf-bar { grid-template-columns: 100px 1fr 48px; } }
+[hidden] { display: none !important; }
+.pf-editor { display: flex; flex-direction: column; gap: var(--sp-2); }
+.pf-json { width: 100%; font-family: var(--mono); font-size: var(--t-sm); background: var(--panel-2); color: var(--fg); border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: var(--sp-2); }
