@@ -2,7 +2,7 @@
 
 **Track:** 03 – Build on Open Source Flagsmith
 
-**One-line description (350 characters):**
+**Description (max 350 characters):**
 Roll a Flagsmith flag out in reviewed steps on your self-hosted instance. Dry-run by default, a snapshot before every write, confirmation at each step, and automatic rollback on any failure. Built for Track 03.
 
 ## The problem
@@ -37,22 +37,23 @@ docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml \
 
 ## Demo video
 
-<!-- Add the YouTube or Loom link here before submitting. -->
 Link: TO BE ADDED
 
 ## Testing: what is true today
 
 | Check | Result |
 | --- | --- |
-| 11 unit and behaviour tests | Pass |
+| 14 unit and behaviour tests | Pass |
 | Ruff lint and format | Pass |
 | Mypy, strict | Pass |
 | Clean install from the package | Pass |
-| Run against a live Flagsmith | NOT YET RUN. Run it and update this row before submitting. |
+| Run against a live Flagsmith | Pending. Shown in the demo video once recorded. |
 
 The tests use an in-memory fake of the API, so they do not need Docker.
 
 ## Known limits
+
+- Docker image not built in the author's test environment. Build it with the README steps before judging.
 
 - On and off only. No percentage or variant rollouts.
 - Segment overrides must already exist.
