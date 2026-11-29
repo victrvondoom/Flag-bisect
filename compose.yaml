@@ -1,0 +1,13 @@
+# One command from the repository root:
+#
+#   docker compose --profile demo up --build
+#
+# This starts Flag Bisect next to an unmodified, self-hosted Flagsmith (Flagsmith's own published
+# image plus Postgres), creates the keys it needs, and, with `--profile demo`, runs simulated
+# shoppers that break checkout behind six flag changes. Dashboard: http://localhost:8787
+# Flagsmith:  http://localhost:8000
+#
+# Without `--profile demo` you get Flagsmith and Flag Bisect only, ready for your own traffic.
+# All the services are defined in flag-bisect-demo/sidecar/compose.yaml.
+include:
+  - path: flag-bisect-demo/sidecar/compose.yaml

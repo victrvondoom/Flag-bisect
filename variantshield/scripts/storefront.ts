@@ -38,8 +38,15 @@ const FLAGS: { name: string; before: V; after: V }[] = [
   { name: "dark_mode_default", before: { enabled: false, value: null }, after: { enabled: true, value: null } },
 ];
 
+// A transient network error (for example ECONNRESET on a keep-alive connection that Flagsmith has just closed)
+// must not kill every shopper. Only reads are retried: they are safe to repeat.
+async function fetchWithRetry(url: string, init: RequestInit, retries: number): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    try { return await fetch(url, init); } catch (e) { if (attempt >= retries) throw e; await sleep(250 * (attempt + 1)); }
+  }
+}
 async function fs(method: string, path: string, body?: unknown, sdk = false): Promise<any> {
-  const res = await fetch(FS + path, { method, headers: { "content-type": "application/json", ...(sdk ? { "x-environment-key": ENV_KEY } : { authorization: ADMIN }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetchWithRetry(FS + path, { method, headers: { "content-type": "application/json", ...(sdk ? { "x-environment-key": ENV_KEY } : { authorization: ADMIN }) }, body: body === undefined ? undefined : JSON.stringify(body) }, method === "GET" ? 4 : 0);
   const text = await res.text();
   if (!res.ok) throw new Error(`Flagsmith ${method} ${path}: ${res.status} ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : null;
@@ -110,7 +117,7 @@ for (const f of FLAGS) {
 }
 
 // 3. Live traffic, plus optional human steps.
-let sent = 0, failed = 0, stop = false;
+let sent = 0, failed = 0, stop = false, skipped = 0;
 const stats = { lastIncident: 0, state: "" };
 const worker = async (): Promise<void> => {
   const batch: unknown[] = [];
@@ -118,11 +125,20 @@ const worker = async (): Promise<void> => {
   while (!stop) {
     const identity = `shopper-${Math.floor(rnd() * 8000)}`;
     const t0 = Date.now();
-    const flags = await served(identity);
+    let flags: Record<string, V>;
+    try { flags = await served(identity); } catch (e) {
+      // One failed flag lookup skips one shopper; it must not end the whole demo.
+      skipped++; if (skipped % 20 === 1) log(`a shopper's flag lookup failed (${String(e).slice(0, 90)}); skipped, ${skipped} so far`);
+      await sleep(500); continue;
+    }
     const ok = rnd() >= (broken(flags) ? 0.09 : 0.01);
     batch.push({ ts: Date.now(), identity, ok, flags });
     sent++; if (!ok) failed++;
-    if (batch.length >= 50 || Date.now() - lastFlush > 2000) { await vs("POST", "/api/bisect/signals", { signals: batch.splice(0) }, { "x-ingest-key": INGEST }); lastFlush = Date.now(); }
+    if (batch.length >= 50 || Date.now() - lastFlush > 2000) {
+      const outgoing = batch.splice(0);
+      // If the report fails, keep the signals and try again with the next batch.
+      try { await vs("POST", "/api/bisect/signals", { signals: outgoing }, { "x-ingest-key": INGEST }); lastFlush = Date.now(); } catch (e) { batch.unshift(...outgoing); log(`report to the sidecar failed (${String(e).slice(0, 90)}); will retry`); await sleep(1000); }
+    }
     const wait = 1000 / (RPS / 8) - (Date.now() - t0);
     if (wait > 0) await sleep(wait);
   }

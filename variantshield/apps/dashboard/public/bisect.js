@@ -42,7 +42,8 @@ export async function incidentRoom(ctx) {
   const wiring = h("div", { class: "row muted small" },
     swarm.flagsmith ? [chip("ok", "Flagsmith connected"), h("span", { class: "mono" }, `${swarm.flagsmith.baseUrl} · env ${swarm.flagsmith.environmentKey}`)] : chip("none", "Flagsmith not configured: real incidents disabled"),
     swarm.webhook.secretConfigured ? chip("ok", "webhook secret set (signatures checked)") : chip("pending", "flag changes: watcher every 5 s (set VARIANTSHIELD_FLAGSMITH_WEBHOOK_SECRET to also accept signed webhooks)"));
-  root.append(header, sims, wiring, body);
+  // `sims` is null when demo mode is off; appending null would print the word "null" on the page.
+  root.append(header, ...(sims ? [sims] : []), wiring, body);
 
   let timer = null;
   const schedule = () => { if (timer) return; timer = setTimeout(() => { timer = null; void refresh(); }, 700); };

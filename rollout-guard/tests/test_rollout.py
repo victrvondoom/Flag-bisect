@@ -58,23 +58,51 @@ class FakeFlagsmith:
                 200,
                 json={"results": [{"id": 1, "feature": FEATURE_ID, "enabled": self.states[1]}]},
             )
+        # The two list endpoints below mirror a live Flagsmith (checked 29 Nov 2026): the featurestates
+        # list returns the environment default too (its `feature_segment` is null), and an override's
+        # `feature_segment` is the id of a feature-segment, not of the segment.
+        overrides = [
+            (state_id, segment)
+            for state_id, segment in (
+                ((2, SEGMENT_A), (3, SEGMENT_B), (4, SEGMENT_C))
+                if self.extra_segment
+                else ((2, SEGMENT_A), (3, SEGMENT_B))
+            )
+            if segment in self.overrides_present
+        ]
         if request.method == "GET" and path == "/api/v1/features/featurestates/":
-            results = [
+            results: list[dict[str, Any]] = [
+                {"id": 1, "enabled": self.states[1], "feature": FEATURE_ID, "feature_segment": None}
+            ]
+            results += [
                 {
                     "id": state_id,
                     "enabled": self.states[state_id],
-                    "feature_segment": {"segment": segment, "priority": 0},
+                    "feature": FEATURE_ID,
+                    "feature_segment": 100 + state_id,
                 }
-                for state_id, segment in (
-                    ((2, SEGMENT_A), (3, SEGMENT_B), (4, SEGMENT_C))
-                    if self.extra_segment
-                    else ((2, SEGMENT_A), (3, SEGMENT_B))
-                )
-                if segment in self.overrides_present
+                for state_id, _ in overrides
             ]
-            return httpx.Response(200, json={"results": results})
+            return httpx.Response(
+                200,
+                json={"count": len(results), "next": None, "previous": None, "results": results},
+            )
+        if request.method == "GET" and path == "/api/v1/features/feature-segments/":
+            links = [
+                {"id": 100 + state_id, "segment": segment, "priority": 0, "environment": ENV_ID}
+                for state_id, segment in overrides
+            ]
+            return httpx.Response(200, json={"count": len(links), "next": None, "results": links})
         if request.method == "PATCH" and path in self._paths():
-            enabled = json.loads(request.content)["enabled"]
+            body = json.loads(request.content)
+            # Like a live Flagsmith (checked 29 Nov 2026): a segment override PATCH that does not
+            # repeat the environment id is a server error.
+            if (
+                path.startswith("/api/v1/features/featurestates/")
+                and body.get("environment") != ENV_ID
+            ):
+                return httpx.Response(500, text="KeyError: 'environment'")
+            enabled = body["enabled"]
             self.patches.append((path, enabled))
             if self.network_fail_patch_number == len(self.patches):
                 raise httpx.ConnectError("network down", request=request)
@@ -348,3 +376,34 @@ def test_run__plan_touches_some_overrides__snapshot_holds_only_those(tmp_path: P
     saved_paths = {state["path"] for state in json.loads(snapshot.read_text())["states"]}
     assert "/features/featurestates/4/" not in saved_paths
     assert "/features/featurestates/2/" in saved_paths
+
+
+def test_get_segment_overrides__results_on_two_pages__reads_both_and_stays_on_our_host() -> None:
+    # Given Flagsmith pages its results, and its `next` link names a host we cannot reach
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.host, request.url.path))
+        page = request.url.params.get("page")
+        if request.url.path == "/api/v1/features/feature-segments/":
+            links = [{"id": 101, "segment": SEGMENT_A}, {"id": 102, "segment": SEGMENT_B}]
+            return httpx.Response(200, json={"next": None, "results": links})
+        if page is None:
+            first = {"id": 2, "enabled": True, "feature": FEATURE_ID, "feature_segment": 101}
+            default = {"id": 1, "enabled": False, "feature": FEATURE_ID, "feature_segment": None}
+            next_link = "http://unreachable.example/api/v1/features/featurestates/?page=2"
+            return httpx.Response(200, json={"next": next_link, "results": [default, first]})
+        second = {"id": 3, "enabled": False, "feature": FEATURE_ID, "feature_segment": 102}
+        return httpx.Response(200, json={"next": None, "results": [second]})
+
+    client = FlagsmithClient("http://fake/api/v1", TOKEN, transport=httpx.MockTransport(handler))
+
+    # When the overrides are read
+    overrides = client.get_segment_overrides(ENV_ID, FEATURE_ID)
+
+    # Then both pages are used, keyed by segment, and no call left our host
+    assert {segment: ref.enabled for segment, ref in overrides.items()} == {
+        SEGMENT_A: True,
+        SEGMENT_B: False,
+    }
+    assert {host for host, _ in seen} == {"fake"}

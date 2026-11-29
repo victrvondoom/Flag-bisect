@@ -1,5 +1,7 @@
 # VariantShield
 
+> **Where this fits.** This folder is the engine and dashboard behind **Flag Bisect**, the Track 3 entry of this repository. Start with the [top-level README](../README.md). The other features described below (reliability guardrails, contracts, decision ledger, assistant, MCP server) predate the hackathon opening or are side features, and are **not** part of the entry. The Flag Bisect sidecar is built from this folder, so it cannot be removed without breaking the demo.
+
 **Don't just find the winning variant. Prove that it is safe to ship.**
 
 VariantShield adds variant-level **reliability guardrails** to self-hosted [Flagsmith](https://flagsmith.com) experiments. Flagsmith tells you which variant converts better; VariantShield tells you whether that variant is operationally safe (payment failures, duplicate submissions, 5xx rate, p95 latency), shows both verdicts side by side with the evidence, and lets a human pause the experiment through Flagsmith's own API.
@@ -76,7 +78,7 @@ Declare how one experiment must behave across web, mobile, payment and risk serv
 
 ## Decision memory, assistant and MCP
 
-The **Decision Ledger** (`#/ledger`) remembers what was known and who decided what, per experiment plan or contract. It is append-only, hash-chained and signed. A decision is **official** only after a different person approves it, and approving after the facts changed needs an explicit acknowledgement. A **rule-based assistant** (no model, nothing leaves your server) answers from those records with citations and drafts decisions for a person to record. An **MCP server** gives coding assistants the same read access, read-only by default. Guides: [`docs/guides/LEDGER.md`](docs/guides/LEDGER.md), [`docs/guides/MCP.md`](docs/guides/MCP.md). A draft upstream discussion (not posted) is in [`docs/upstream/`](docs/upstream/).
+The **Decision Ledger** (`#/ledger`) remembers what was known and who decided what, per experiment plan or contract. It is append-only, hash-chained and signed. A decision is **official** only after a different person approves it, and approving after the facts changed needs an explicit acknowledgement. A **rule-based assistant** (no model, nothing leaves your server) answers from those records with citations and drafts decisions for a person to record. An **MCP server** gives coding assistants the same read access, read-only by default. Guides: [`docs/guides/LEDGER.md`](docs/guides/LEDGER.md), [`docs/guides/MCP.md`](docs/guides/MCP.md).
 
 ## Commands
 
@@ -142,4 +144,4 @@ scripts/   simulate  verify-flagsmith  live-demo  traffic  seed-synthetic-events
 docs/      architecture  guides  upstream  screenshots
 ```
 
-Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md) · Security: [`SECURITY.md`](SECURITY.md) · Upstream proposal drafts (unpublished): [`docs/upstream/`](docs/upstream/).
+Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md) · Security: [`SECURITY.md`](SECURITY.md).

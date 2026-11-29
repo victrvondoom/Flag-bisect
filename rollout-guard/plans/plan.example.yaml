@@ -3,7 +3,7 @@
 # it doesn't create them.
 feature_id: 12              # numeric id of the flag (from its URL in the dashboard)
 environment_id: 3           # numeric id of the environment
-environment_key: "ser.xxxxxxxxxxxxxxxx"   # the environment's client-side key
+environment_key: "AbCdEfGhIjKlMnOpQrStUv"   # the environment's client-side key (a plain 22-character key, no "ser." prefix)
 
 steps:
   - name: internal staff first

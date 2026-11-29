@@ -12,7 +12,7 @@ Uses only Flagsmith's public APIs and the Python standard library:
 4. Prints what the swarm does. The human decisions are yours, on the Flag Bisect page,
    unless you pass --approve-envelope or --second-token.
 
-    python3 flag-bisect-demo/demo.py --token <API token> --environment <environment key>
+    python3 flagsmith-changes/demo.py --token <API token> --environment <environment key>
 """
 
 import argparse
