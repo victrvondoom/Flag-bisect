@@ -265,3 +265,16 @@ def test_main__missing_token__exits_with_usage_error(
     # Then it exits with a usage error that names the variable
     assert main(["run", str(tmp_path / "plan.yaml")]) == 2
     assert "FLAGSMITH_TOKEN" in capsys.readouterr().err
+
+
+def test_build_parser__api_url_after_command__is_read(tmp_path: Path) -> None:
+    # Given a run command that sets the API URL
+    from rollout_guard.cli import _build_parser
+
+    # When the arguments are parsed
+    args = _build_parser().parse_args(
+        ["run", str(tmp_path / "plan.yaml"), "--api-url", "http://example/api/v1"]
+    )
+
+    # Then the URL is kept
+    assert args.api_url == "http://example/api/v1"

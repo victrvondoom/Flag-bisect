@@ -31,18 +31,20 @@ def _confirm(prompt: str, assume_yes: bool) -> bool:
 
 
 def _build_parser() -> argparse.ArgumentParser:
+    # --api-url is given after the command name, e.g. `rollout-guard run plan.yaml --api-url ...`.
+    api_url = argparse.ArgumentParser(add_help=False)
+    api_url.add_argument(
+        "--api-url",
+        default=None,
+        help=f"Flagsmith API base URL (default: $FLAGSMITH_API_URL or {DEFAULT_API_URL}).",
+    )
     parser = argparse.ArgumentParser(
         prog="rollout-guard",
         description="Roll a Flagsmith flag out in steps, with a snapshot to roll back to.",
     )
-    parser.add_argument(
-        "--api-url",
-        default=os.environ.get("FLAGSMITH_API_URL", DEFAULT_API_URL),
-        help="Flagsmith API base URL (default: %(default)s, or $FLAGSMITH_API_URL).",
-    )
     commands = parser.add_subparsers(dest="command", required=True)
 
-    run = commands.add_parser("run", help="Apply a rollout plan step by step.")
+    run = commands.add_parser("run", parents=[api_url], help="Apply a rollout plan step by step.")
     run.add_argument("plan", type=Path, help="Path to the rollout plan (YAML).")
     run.add_argument("--apply", action="store_true", help="Write changes. Default is a dry run.")
     run.add_argument("--yes", action="store_true", help="Don't ask before each step.")
@@ -53,7 +55,9 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Where snapshots are written (default: %(default)s).",
     )
 
-    rollback = commands.add_parser("rollback", help="Restore the states in a snapshot.")
+    rollback = commands.add_parser(
+        "rollback", parents=[api_url], help="Restore the states in a snapshot."
+    )
     rollback.add_argument("snapshot", type=Path, help="Snapshot written by `run --apply`.")
     rollback.add_argument(
         "--apply", action="store_true", help="Write changes. Default is a dry run."
@@ -63,6 +67,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
+    args.api_url = args.api_url or os.environ.get("FLAGSMITH_API_URL") or DEFAULT_API_URL
     token = os.environ.get("FLAGSMITH_TOKEN")
     if not token:
         print("Set FLAGSMITH_TOKEN to an API key for your Flagsmith instance.", file=sys.stderr)
