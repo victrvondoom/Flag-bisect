@@ -35,4 +35,12 @@ export interface ProbeDesign {
   healMass: number;
 }
 
-export interface CohortStats { n: number; failures: number }
+export interface CohortStats {
+  n: number;
+  failures: number;
+  /**
+   * Variance of the failure rate when requests come in groups that fail together, for example every request from one shopper
+   * (see `clusterRateVariance`). Omitted means the requests are independent. The Judge never uses less than the binomial variance.
+   */
+  rateVariance?: number;
+}

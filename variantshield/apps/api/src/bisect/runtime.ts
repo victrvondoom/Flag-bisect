@@ -3,8 +3,8 @@ import type { Ctx } from "../context.ts";
 import { HttpError } from "../http.ts";
 import { appendEntry, record } from "../ledger.ts";
 import {
-  conclude, designProbe, detectOnset, involvement, judge, priors, sampleRatioMismatch, update,
-  type Belief, type Bucket, type Judgement, type PriorExplanation, type Suspect,
+  clusterRateVariance, conclude, designProbe, detectOnset, involvement, judge, priors, sampleRatioMismatch, update,
+  type Belief, type Bucket, type CohortStats, type Judgement, type PriorExplanation, type Suspect,
 } from "../../../../packages/bisect/src/index.ts";
 import { SIM_SCENARIOS, SimulatedWorld, sameValue, type AppliedProbe, type CanaryHandle, type FlagControl, type Flags, type Signal } from "./control.ts";
 
@@ -374,9 +374,12 @@ export class BisectRuntime {
   }
 
   /** Splits traffic since `from` into the canary (exactly `revert` reverted) and main (everything as now). */
-  private cohorts(source: Source, d: IncidentData, revert: string[], from: number, until: number): { canary: { n: number; failures: number }; main: { n: number; failures: number }; other: number } {
-    const rows = this.ctx.db.all("SELECT ok, flags FROM bisect_signals WHERE source = ? AND ts >= ? AND ts < ?", source, from, until);
-    const canary = { n: 0, failures: 0 }, main = { n: 0, failures: 0 };
+  private cohorts(source: Source, d: IncidentData, revert: string[], from: number, until: number): { canary: CohortStats; main: CohortStats; other: number } {
+    const rows = this.ctx.db.all("SELECT ok, flags, identity FROM bisect_signals WHERE source = ? AND ts >= ? AND ts < ?", source, from, until);
+    const canary: CohortStats = { n: 0, failures: 0 }, main: CohortStats = { n: 0, failures: 0 };
+    // Requests from one identity tend to fail together (a bug that depends on who the user is), so the statistics need to
+    // know how many distinct identities there are. Group each cohort's requests by identity.
+    const canaryGroups = new Map<string, CohortStats>(), mainGroups = new Map<string, CohortStats>();
     let other = 0;
     const rv = new Set(revert);
     for (const r of rows) {
@@ -392,7 +395,13 @@ export class BisectRuntime {
       const cohort = isCanary && !isMain ? canary : isMain ? main : null;
       if (!cohort) { other++; continue; }
       cohort.n++; if (Number(r.ok) === 0) cohort.failures++;
+      const groups = cohort === canary ? canaryGroups : mainGroups;
+      const group = groups.get(String(r.identity)) ?? { n: 0, failures: 0 };
+      group.n++; if (Number(r.ok) === 0) group.failures++;
+      groups.set(String(r.identity), group);
     }
+    canary.rateVariance = clusterRateVariance(canaryGroups.values());
+    main.rateVariance = clusterRateVariance(mainGroups.values());
     return { canary, main, other };
   }
 

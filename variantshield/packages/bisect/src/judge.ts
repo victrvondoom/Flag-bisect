@@ -18,6 +18,10 @@ import type { CohortStats, ProbeVerdict } from "./types.ts";
  *   inconclusive otherwise, or below minSamples.
  *
  * Validity is asymptotic (plug-in variance). `pBelowMid` is a Beta-posterior read-out for the UI, not the stopping rule.
+ *
+ * Requests are not independent when a bug depends on who the user is: the same shoppers fail every time, and a canary is a
+ * fixed set of identities, so which identities it holds shifts its failure rate however long it runs. Callers that know the
+ * identity of each request pass `rateVariance` (see `clusterRateVariance`) and V uses it instead of the binomial variance.
  */
 export interface JudgeOptions { alpha?: number; rho?: number; minSamples?: number; harmMargin?: number; minEffect?: number }
 
@@ -29,6 +33,26 @@ export interface Judgement {
   recovered: number;
   pBelowMid: number;
   reason: string;
+}
+
+/**
+ * Variance of a failure rate p = sum(f_j) / sum(n_j) when the requests come in groups (one group per identity) that fail
+ * together. This is the ratio-estimator variance with the groups as the independent units:
+ *
+ *   Var(p) = k/(k-1) * sum_j (f_j - p n_j)^2 / n^2          (k groups, n requests)
+ *
+ * With one request per group it equals the usual binomial variance, so independent traffic is unaffected.
+ */
+export function clusterRateVariance(groups: Iterable<{ n: number; failures: number }>): number {
+  const list = [...groups];
+  const k = list.length;
+  let n = 0, f = 0;
+  for (const g of list) { n += g.n; f += g.failures; }
+  if (k < 2 || n === 0) return 0;
+  const p = f / n;
+  let s = 0;
+  for (const g of list) { const r = g.failures - p * g.n; s += r * r; }
+  return ((k / (k - 1)) * s) / (n * n);
 }
 
 export function judge(canary: CohortStats, main: CohortStats, baselineRate: number, o: JudgeOptions = {}): Judgement {
@@ -45,7 +69,8 @@ export function judge(canary: CohortStats, main: CohortStats, baselineRate: numb
   if (canary.n === 0) return waiting("no canary traffic yet");
   const clamp = (p: number): number => Math.min(1 - EPS, Math.max(EPS, p));
   const pc = clamp(canaryRate), pm = clamp(mainRate);
-  const V = (pc * (1 - pc)) / canary.n + (pm * (1 - pm)) / main.n;
+  const rateVar = (s: CohortStats, p: number): number => Math.max((p * (1 - p)) / s.n, s.rateVariance ?? 0);
+  const V = rateVar(canary, pc) + rateVar(main, pm);
   const tau2 = delta * delta;
   const evidence = Math.sqrt(V / (V + tau2)) * Math.exp((tau2 * theta * theta) / (2 * V * (V + tau2)));
   const h = Math.sqrt(((V * (V + tau2)) / tau2) * (2 * Math.log(1 / alpha) + Math.log((V + tau2) / V)));
