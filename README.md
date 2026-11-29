@@ -12,6 +12,11 @@ This project was built for **Toggle Wars: The Flagsmith Experimentation Hackatho
 - **What it adds:** a safe way to roll a flag out in steps on a self-hosted Flagsmith, with a saved starting state and an automatic rollback.
 - **Flagsmith parts used:** environment feature states, segment overrides, and the Master API key.
 
+## VariantShield (included)
+
+This repository also contains **VariantShield**, in the [`variantshield/`](variantshield/) folder. It adds reliability guardrails to self-hosted Flagsmith experiments. Its own README, licence (BSD-3-Clause) and setup guide are inside that folder.
+
+
 ## Why it exists
 
 Flagsmith can turn a flag on for a segment with one click. A safer release does this in stages:
