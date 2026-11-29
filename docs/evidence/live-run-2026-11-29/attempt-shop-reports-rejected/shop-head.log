@@ -1,0 +1,12 @@
+shop-1  | 08:12:09  demo shop on http://0.0.0.0:8080; flags from http://flagsmith:8000; reporting to http://flag-bisect:8787
+shop-1  | 08:12:15  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals
+shop-1  | 08:12:16  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals
+shop-1  | 08:12:17  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals
+shop-1  | 08:12:18  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals
+shop-1  | 08:12:19  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals
+shop-1  | 08:12:20  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals
+shop-1  | 08:12:21  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals
+shop-1  | 08:12:22  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals
+shop-1  | 08:12:23  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals
+shop-1  | 08:12:24  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals
+shop-1  | 08:12:25  could not report to Flag Bisect (Error: Flag Bisect answered 400); keeping 1 signals

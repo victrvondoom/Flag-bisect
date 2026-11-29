@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sampleRatioMismatch, conclude, designProbe, detectOnset, expectedGain, incompleteBeta, involvement, judge, priors, simulateBisection, update, type Hypothesis, type Suspect } from "./index.ts";
+import { clusterRateVariance, sampleRatioMismatch, conclude, designProbe, detectOnset, expectedGain, incompleteBeta, involvement, judge, priors, simulateBisection, update, type Hypothesis, type Suspect } from "./index.ts";
 import { mulberry32 } from "./simulate.ts";
 
 const MIN = 60_000;
@@ -112,4 +112,55 @@ test("judge__healed__reports_recovered_fraction_and_interval", () => {
 test("involvement__pair_mass__counts_toward_both_members", () => {
   const b = [{ hypothesis: { kind: "pair" as const, ids: ["a", "b"] as [string, string] }, key: "a+b", p: 0.6 }, { hypothesis: { kind: "single" as const, ids: ["a"] as [string] }, key: "a", p: 0.4 }];
   assert.deepEqual(involvement(b), { a: 1, b: 0.6 });
+});
+
+/* ---- Failures that depend on who the user is. Found by running the demo shop on a real Flagsmith: the same shoppers fail
+   every time, so the requests are not independent, and a canary is a fixed set of identities. ---- */
+
+/** `failing` identities always fail and the rest never do, each making `perIdentity` requests. */
+const identityGroups = (identities: number, failing: number, perIdentity: number): { n: number; failures: number }[] =>
+  Array.from({ length: identities }, (_, i) => ({ n: perIdentity, failures: i < failing ? perIdentity : 0 }));
+const totals = (groups: { n: number; failures: number }[]) => ({ n: groups.reduce((s, g) => s + g.n, 0), failures: groups.reduce((s, g) => s + g.failures, 0) });
+
+test("clusterRateVariance__one_request_per_group__is_the_binomial_variance", () => {
+  const groups = Array.from({ length: 1000 }, (_, i) => ({ n: 1, failures: i < 90 ? 1 : 0 }));
+  const p = 0.09, binomial = (p * (1 - p)) / 1000;
+  assert.ok(Math.abs(clusterRateVariance(groups) - binomial) / binomial < 0.01, "independent requests must keep the old variance");
+});
+
+test("clusterRateVariance__requests_that_fail_together__is_much_larger_than_binomial", () => {
+  const groups = identityGroups(800, 53, 7);
+  const { n, failures } = totals(groups), p = failures / n;
+  assert.ok(clusterRateVariance(groups) > 5 * ((p * (1 - p)) / n));
+});
+
+test("clusterRateVariance__fewer_than_two_groups_or_no_requests__is_zero_and_never_NaN", () => {
+  assert.equal(clusterRateVariance([]), 0);
+  assert.equal(clusterRateVariance([{ n: 10, failures: 3 }]), 0);
+  assert.equal(clusterRateVariance([{ n: 0, failures: 0 }, { n: 0, failures: 0 }]), 0);
+});
+
+test("judge__identity_clustered_failures__a_canary_that_merely_drew_fewer_failing_shoppers_is_not_called_healed", () => {
+  // The numbers from the live run: the revert did NOT include the culprit, yet the canary happened to hold fewer gift-card
+  // shoppers (6.6% against 8.5%). With requests treated as independent that looks like a 25% recovery with overwhelming evidence.
+  const canaryGroups = identityGroups(800, 53, 7), mainGroups = identityGroups(7200, 612, 7);
+  const canary = totals(canaryGroups), main = totals(mainGroups);
+  const naive = judge(canary, main, 0.01);
+  assert.equal(naive.verdict, "healed", "this is the false positive the old test produced");
+  const robust = judge({ ...canary, rateVariance: clusterRateVariance(canaryGroups) }, { ...main, rateVariance: clusterRateVariance(mainGroups) }, 0.01);
+  assert.notEqual(robust.verdict, "healed");
+});
+
+test("judge__identity_clustered_failures__reverting_the_real_culprit_is_still_called_healed", () => {
+  // Reverting the culprit removes the failing behaviour from the canary altogether (about 1% noise remains).
+  const canaryGroups = Array.from({ length: 800 }, (_, i) => ({ n: 7, failures: i < 6 ? 7 : 0 }));
+  const mainGroups = identityGroups(7200, 612, 7);
+  const verdict = judge({ ...totals(canaryGroups), rateVariance: clusterRateVariance(canaryGroups) }, { ...totals(mainGroups), rateVariance: clusterRateVariance(mainGroups) }, 0.01);
+  assert.equal(verdict.verdict, "healed");
+});
+
+test("judge__no_rate_variance_given__behaves_exactly_as_before", () => {
+  const a = judge({ n: 1000, failures: 10 }, { n: 5000, failures: 450 }, 0.01);
+  const b = judge({ n: 1000, failures: 10, rateVariance: 0 }, { n: 5000, failures: 450, rateVariance: 0 }, 0.01);
+  assert.deepEqual(a, b);
 });

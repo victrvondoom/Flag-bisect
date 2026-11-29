@@ -88,6 +88,11 @@ services:
 
   flag-bisect:
     <<: *flag-bisect
+    environment:
+      <<: *flag-bisect-env
+      # Show only the Flag Bisect screens, and take each approver's identity from their own token.
+      VARIANTSHIELD_PRODUCT: bisect
+      VARIANTSHIELD_APPROVERS: alice:flag-bisect-demo-alice-token,bob:flag-bisect-demo-bob-token
     entrypoint: [sh, -c]
     command:
       - set -a && . /shared/flagsmith.env && set +a && exec node --experimental-sqlite --disable-warning=ExperimentalWarning apps/api/src/main.ts
@@ -100,12 +105,31 @@ services:
       flagsmith-keys:
         condition: service_completed_successfully
 
+  # A small sample shop. One flag switches on a new tax calculation with a real bug (it throws for baskets with a gift card).
+  # It asks Flagsmith which flags each shopper gets and reports every outcome to Flag Bisect.
+  shop:
+    <<: *flag-bisect
+    profiles: [demo]
+    entrypoint: [sh, -c]
+    command:
+      # The shop needs the environment key and URL only. It must not hold the Master API key.
+      - set -a && . /shared/flagsmith.env && set +a && unset FLAGSMITH_ADMIN_API_KEY && exec node --disable-warning=ExperimentalWarning apps/demo-shop/src/main.ts
+    environment:
+      <<: *flag-bisect-env
+      PORT: '8080'
+      VARIANTSHIELD_URL: http://flag-bisect:8787
+    ports:
+      - 8080:8080
+    depends_on:
+      flag-bisect:
+        condition: service_healthy
+
   shoppers:
     <<: *flag-bisect
     profiles: [demo]
     entrypoint: [sh, -c]
     command:
-      - set -a && . /shared/flagsmith.env && set +a && exec node --experimental-sqlite --disable-warning=ExperimentalWarning scripts/storefront.ts
+      - set -a && . /shared/flagsmith.env && set +a && exec node --experimental-sqlite --disable-warning=ExperimentalWarning scripts/storefront.ts --shop-url http://shop:8080
     environment:
       <<: *flag-bisect-env
       VARIANTSHIELD_URL: http://flag-bisect:8787
@@ -114,7 +138,7 @@ services:
     healthcheck:
       disable: true
     depends_on:
-      flag-bisect:
+      shop:
         condition: service_healthy
 
 volumes:

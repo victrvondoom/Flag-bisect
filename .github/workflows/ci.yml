@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Flag Bisect engine, dashboard and demo shop
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: variantshield
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: variantshield/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Strict tsc, ESLint, and every test (API, shop, CLI, and the browser journeys with two people).
+      - run: npm run check
+
+  rollout-guard:
+    name: rollout-guard (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: rollout-guard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: ruff format --check src tests
+      - run: mypy
+      - run: pytest -q
+
+  compose:
+    name: Compose files are valid
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose --profile demo config -q
+      - run: docker compose -f flag-bisect-demo/sidecar/compose.yaml --profile demo config -q
+
+  e2e:
+    name: One-command stack, end to end
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Mirrors of the same images, to avoid Docker Hub's anonymous pull limit on shared runners.
+      FLAGSMITH_IMAGE: mirror.gcr.io/flagsmith/flagsmith:latest
+      POSTGRES_IMAGE: mirror.gcr.io/library/postgres:15.5-alpine
+      NODE_IMAGE: mirror.gcr.io/library/node:22-bookworm-slim
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Flagsmith, Flag Bisect, the demo shop and the shoppers
+        run: docker compose --profile demo up --build -d
+      - name: Play alice and bob and check the result (this is the integration test)
+        run: python3 flag-bisect-demo/drive_demo.py --timeout 22 --log e2e-driver.log --save-incident e2e-incident.json
+      - name: Collect logs
+        if: always()
+        run: |
+          docker compose --profile demo ps -a > e2e-compose-ps.txt
+          docker compose --profile demo logs --no-color > e2e-compose.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-evidence
+          path: |
+            e2e-driver.log
+            e2e-incident.json
+            e2e-compose-ps.txt
+            e2e-compose.log
+      - name: Stop the stack
+        if: always()
+        run: docker compose --profile demo down -v

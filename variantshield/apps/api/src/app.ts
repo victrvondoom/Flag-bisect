@@ -93,7 +93,9 @@ const routes: Route[] = [
       return { status: "ready", database: "ok", flagsmith: await flagsmithHealth(ctx) };
     },
   },
-  { method: "GET", pattern: /^\/api\/public-config$/, auth: "public", handler: ({ ctx }) => ({ version: VERSION, demoMode: ctx.cfg.demoMode, flagsmithConfigured: ctx.flagsmith !== null }) },
+  { method: "GET", pattern: /^\/api\/public-config$/, auth: "public", handler: ({ ctx }) => ({ version: VERSION, demoMode: ctx.cfg.demoMode, flagsmithConfigured: ctx.flagsmith !== null, product: ctx.cfg.product, identity: ctx.cfg.approvers.length > 0 ? "credential" : "self-declared" }) },
+  // Who the server believes the caller is. With named approvers this comes from the credential, not from a header.
+  { method: "GET", pattern: /^\/api\/whoami$/, auth: "admin", handler: ({ ctx, actor }) => ({ actor, identity: ctx.cfg.approvers.length > 0 ? "credential" : "self-declared" }) },
 
   {
     method: "POST", pattern: /^\/api\/ingest$/, auth: "ingest",
@@ -341,6 +343,8 @@ export function createApp(ctx: Ctx): App {
       // One lockout bucket per credential class and client, so failed surface keys cannot lock the admin out (and vice versa).
       const failKey = `fail:${route.auth === "surface" ? "ingest" : route.auth}:${ip}`;
       let surface: SurfaceBinding | null = null;
+      // Set when the credential itself names the caller. It then overrides the caller-supplied actor header.
+      let credentialActor: string | null = null;
       let charge: (units: number) => void = () => {};
       if (route.auth !== "public") {
         const wait = authFailLimiter.peek(failKey, Date.now());
@@ -361,16 +365,21 @@ export function createApp(ctx: Ctx): App {
         } else throttle(ingestLimiter, `ingest:${ip}`);
       } else if (route.auth === "admin") {
         const given = bearer(req);
-        if (tokenMatches(given, ctx.cfg.adminToken)) { /* full access */ }
+        const strict = ctx.cfg.approvers.length > 0;
+        // Check every approver without stopping early, so timing does not reveal which one matched.
+        const approver = ctx.cfg.approvers.reduce<string | null>((found, a) => (tokenMatches(given, a.token) ? a.name : found), null);
+        if (tokenMatches(given, ctx.cfg.adminToken)) { credentialActor = strict ? "admin" : null; /* full access */ }
+        else if (approver !== null) credentialActor = approver; /* full access, as a named person */
         else if (ctx.cfg.viewerToken !== null && tokenMatches(given, ctx.cfg.viewerToken)) {
           if ((req.method !== "GET" && !route.readOnly) || route.adminOnly) throw new HttpError(403, "forbidden", "The read-only credential cannot do this");
+          credentialActor = strict ? "viewer" : null;
         } else reject("Missing or invalid admin token");
         throttle(adminLimiter, `admin:${ip}`);
         if (route.heavy) throttle(heavyLimiter, `heavy:${ip}`);
         if (req.method !== "GET" && url.pathname === "/api/control") throttle(controlLimiter, `control:${ip}`);
       }
       const rawActor = String(req.headers["x-variantshield-actor"] ?? "");
-      const actor = /^[\w .@-]{1,64}$/.test(rawActor) ? rawActor : "admin";
+      const actor = credentialActor ?? (/^[\w .@-]{1,64}$/.test(rawActor) ? rawActor : "admin");
       const match = url.pathname.match(route.pattern)!;
       let parsed: Promise<unknown> | null = null;
       const result = await route.handler({ ctx, req, res, params: match.slice(1), query: url.searchParams, body: () => (parsed ??= readJson(req)), actor, surface, charge });

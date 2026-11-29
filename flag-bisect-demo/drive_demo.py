@@ -6,8 +6,9 @@ simulated shoppers cause, then acts like the two humans the system asks for:
 
   1. alice approves the envelope (gate 1),
   2. alice proposes restoring the culprit,
-  3. alice tries to approve her own proposal. This MUST be refused (HTTP 403, self_approval_forbidden),
-  4. bob approves (gate 2).
+  3. alice tries to approve her own proposal while claiming to be bob. This MUST be refused (HTTP 403,
+     self_approval_forbidden), because the server takes the person from the credential, not from a name in the request,
+  4. bob approves with his own credential (gate 2).
 
 It exits 0 only if the incident reaches RESOLVED, the culprit is the flag the demo hides
 (new_tax_engine), and the self-approval was refused. It uses only the Python standard library.
@@ -15,8 +16,9 @@ It exits 0 only if the incident reaches RESOLVED, the culprit is the flag the de
     python3 flag-bisect-demo/drive_demo.py
     python3 flag-bisect-demo/drive_demo.py --log run.log --save-incident incident.json
 
-The default token is the local demo value from sidecar/compose.yaml. It is not a secret. For any other
-deployment pass your own with --token or VARIANTSHIELD_ADMIN_TOKEN.
+The default tokens are the local demo values from sidecar/compose.yaml. They are not secrets. For any other deployment pass
+your own with --alice-token and --bob-token. If the server has no named approvers (one shared admin token), pass that with
+--token: both people are then told apart only by the name sent with each request, and the forgery check is skipped.
 """
 
 from __future__ import annotations
@@ -30,14 +32,17 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-DEMO_TOKEN = "flag-bisect-demo-admin-token"  # local demo placeholder from compose.yaml
+DEMO_ALICE = "flag-bisect-demo-alice-token"  # local demo placeholders from compose.yaml
+DEMO_BOB = "flag-bisect-demo-bob-token"
 FINAL = {"RESOLVED", "NOT_A_FLAG_CHANGE", "INCONCLUSIVE", "ABORTED"}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default="http://127.0.0.1:8787", help="Flag Bisect dashboard URL")
-    parser.add_argument("--token", default=os.environ.get("VARIANTSHIELD_ADMIN_TOKEN", DEMO_TOKEN))
+    parser.add_argument("--alice-token", default=os.environ.get("FLAG_BISECT_ALICE_TOKEN", DEMO_ALICE))
+    parser.add_argument("--bob-token", default=os.environ.get("FLAG_BISECT_BOB_TOKEN", DEMO_BOB))
+    parser.add_argument("--token", default=os.environ.get("VARIANTSHIELD_ADMIN_TOKEN"), help="one shared admin token (older mode)")
     parser.add_argument("--expect", default="new_tax_engine", help="flag the demo hides (default: %(default)s)")
     parser.add_argument("--timeout", type=float, default=30.0, help="minutes to wait (default: %(default)s)")
     parser.add_argument("--log", help="also append every line to this file")
@@ -53,14 +58,18 @@ def main() -> int:
             log_file.write(line + "\n")
             log_file.flush()
 
-    def call(method: str, path: str, actor: str, body: Any = None) -> tuple[int, Any]:
+    shared = args.token is not None  # older mode: one token, people told apart by the name in the request
+    tokens = {"alice": args.alice_token, "bob": args.bob_token}
+
+    def call(method: str, path: str, actor: str, body: Any = None, claimed: str | None = None) -> tuple[int, Any]:
+        token = args.token if shared else tokens.get(actor, args.alice_token)
         request = urllib.request.Request(
             args.url.rstrip("/") + path,
             method=method,
             data=None if body is None else json.dumps(body).encode(),
             headers={
-                "authorization": f"Bearer {args.token}",
-                "x-variantshield-actor": actor,
+                "authorization": f"Bearer {token}",
+                "x-variantshield-actor": claimed or actor,
                 "content-type": "application/json",
             },
         )
@@ -101,11 +110,13 @@ def main() -> int:
             say(f"alice proposes the fix -> HTTP {code}")
         elif state == "REMEDIATION_PROPOSED":
             if not self_approval_refused:
+                # With named approvers, alice also puts bob's name in the request. The server must still see alice.
                 code, body = call("POST", f"/api/incidents/{incident_id}/remediation", "alice", {
-                    "action": "approve", "confirmation": f"REMEDIATE {incident_id}", "reason": "self approval attempt"})
+                    "action": "approve", "confirmation": f"REMEDIATE {incident_id}", "reason": "self approval attempt"},
+                    claimed=None if shared else "bob")
                 reason = (body or {}).get("error", {}).get("code")
                 self_approval_refused = code == 403 and reason == "self_approval_forbidden"
-                say(f"alice tries to approve her own proposal -> HTTP {code} {reason}")
+                say(f"alice tries to approve her own proposal{'' if shared else ' while claiming to be bob'} -> HTTP {code} {reason}")
             code, _ = call("POST", f"/api/incidents/{incident_id}/remediation", "bob", {
                 "action": "approve", "confirmation": f"REMEDIATE {incident_id}", "reason": "Reviewed the confirmation probe"})
             say(f"bob approves the fix -> HTTP {code}")
@@ -133,7 +144,7 @@ def main() -> int:
         "incident resolved": incident.get("state") == "RESOLVED",
         f"culprit is {args.expect}": top.get("label") == args.expect,
         "culprit restored and read back from Flagsmith": args.expect in restored,
-        "own approval refused (403 self_approval_forbidden)": self_approval_refused,
+        "own approval refused, even when claiming to be bob (403 self_approval_forbidden)" if not shared else "own approval refused (403 self_approval_forbidden)": self_approval_refused,
     }
     for name, ok in checks.items():
         say(f"{'PASS' if ok else 'FAIL'}  {name}")
