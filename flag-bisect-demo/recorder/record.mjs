@@ -9,11 +9,12 @@
  *   docker compose --profile demo up --build -d
  *   cd variantshield && node ../flag-bisect-demo/recorder/record.mjs
  * Needs Playwright with Chromium (`npx playwright install chromium`) and ffmpeg on the PATH.
- * Writes `demo-draft.mp4` and `demo-draft.webm` to `$OUT` (default: ./demo-out). There is no voice: the captions carry it.
+ * Writes `demo-draft.mp4`, the raw recording and the timeline (`demo-marks.json`) to `$OUT` (default: ./demo-out). There is no voice:
+ * the captions carry it. If the edit fails, redo only the edit with `node ../flag-bisect-demo/recorder/record.mjs --edit`.
  */
 import { createRequire } from "node:module";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, existsSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 
 const require = createRequire(resolve(process.cwd(), "package.json"));
@@ -48,29 +49,35 @@ const shop = async (identity) => {
     return `HTTP ${res.status}  ${(await res.text()).slice(0, 70)}`;
   } catch (e) { return `error: ${e.message}`; }
 };
-const dockerPs = () => spawnSync("docker", ["compose", "--profile", "demo", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}"], { encoding: "utf8" }).stdout.trim();
+const COMPOSE_DIR = process.env.COMPOSE_DIR ?? resolve(process.cwd(), "..");   // the repository root, where compose.yaml is
+const dockerPs = () => spawnSync("docker", ["compose", "--profile", "demo", "ps", "-a", "--format", "table {{.Service}}\t{{.Status}}"], { encoding: "utf8", cwd: COMPOSE_DIR }).stdout.trim() || "(run the recorder from the variantshield folder, or set COMPOSE_DIR)";
 
 /* ---------------------------------------------------------------------------------------------- on-screen helpers */
+// The dashboard sends a strict Content-Security-Policy, which blocks inline <style> elements and style attributes. Styling through
+// the DOM API (element.style.x = ...) is allowed, so captions and the badge use that. Full-screen cards are shown on about:blank,
+// which has no policy, so they can use a <style> element.
 const CAP = `
   (() => {
     if (document.getElementById("__cap")) return;
+    const font = "Inter, system-ui, sans-serif";
+    const make = (id, css) => { const d = document.createElement("div"); d.id = id; Object.assign(d.style, css); document.body.appendChild(d); };
+    make("__cap", { position: "fixed", left: "0", right: "0", bottom: "0", padding: "14px 28px", background: "rgba(15,23,42,.94)", color: "#fff", font: "600 22px/1.35 " + font, zIndex: "2147483647", display: "none" });
+    make("__tag", { position: "fixed", top: "14px", right: "14px", padding: "6px 14px", borderRadius: "999px", background: "#f59e0b", color: "#111", font: "700 18px " + font, zIndex: "2147483647", display: "none" });
+    make("__card", { position: "fixed", top: "0", left: "0", right: "0", bottom: "0", background: "#0f172a", color: "#e2e8f0", zIndex: "2147483646", display: "none", padding: "56px 72px", font: "500 26px/1.5 " + font, boxSizing: "border-box", overflow: "hidden" });
     const style = document.createElement("style");
-    style.textContent = "#__cap{position:fixed;left:0;right:0;bottom:0;padding:14px 28px;background:rgba(15,23,42,.94);color:#fff;font:600 22px/1.35 Inter,system-ui,sans-serif;z-index:2147483647}#__tag{position:fixed;top:14px;right:14px;padding:6px 14px;border-radius:999px;background:#f59e0b;color:#111;font:700 18px Inter,system-ui,sans-serif;z-index:2147483647;display:none}#__card{position:fixed;inset:0;background:#0f172a;color:#e2e8f0;z-index:2147483646;display:none;padding:56px 72px;font:500 26px/1.5 Inter,system-ui,sans-serif}#__card h1{font-size:46px;margin:0 0 18px;color:#fff}#__card pre{background:#020617;border-radius:10px;padding:18px 22px;font:500 20px/1.5 ui-monospace,Menlo,monospace;color:#a7f3d0;white-space:pre-wrap;margin:14px 0}#__card .sub{color:#94a3b8;font-size:20px}";
+    style.textContent = "#__card h1{font-size:46px;margin:0 0 18px;color:#fff}#__card pre{background:#020617;border-radius:10px;padding:18px 22px;font:500 20px/1.5 ui-monospace,Menlo,monospace;color:#a7f3d0;white-space:pre-wrap;margin:14px 0}#__card .sub{color:#94a3b8;font-size:20px}";
     document.head.appendChild(style);
-    for (const [id] of [["__cap"], ["__tag"], ["__card"]]) { const d = document.createElement("div"); d.id = id; document.body.appendChild(d); }
-    document.getElementById("__cap").style.display = "none";
   })();`;
 async function ui(page) { await page.evaluate(CAP); }
 async function caption(page, text) { await ui(page); await page.evaluate((t) => { const c = document.getElementById("__cap"); c.textContent = t; c.style.display = t ? "block" : "none"; }, text); }
 async function tag(page, text) { await ui(page); await page.evaluate((t) => { const c = document.getElementById("__tag"); c.textContent = t; c.style.display = t ? "block" : "none"; }, text); }
-async function card(page, html) { await ui(page); await page.evaluate((h) => { const c = document.getElementById("__card"); c.innerHTML = h; c.style.display = h ? "block" : "none"; }, html); }
+async function card(page, html) { if (html) await page.goto("about:blank"); await ui(page); await page.evaluate((h) => { const c = document.getElementById("__card"); c.innerHTML = h; c.style.display = h ? "block" : "none"; }, html); }
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 
-/* ---------------------------------------------------------------------------------------------- Flagsmith sign-in (off camera) */
-async function flagsmithSession(browser) {
-  const ctx = await browser.newContext({ viewport: { width: W, height: H } });
-  const page = await ctx.newPage();
-  const link = spawnSync("sh", ["-c", "docker compose --profile demo logs --no-color flagsmith 2>&1 | grep -o 'http://localhost:8000/password-reset/confirm/[^ ]*' | head -1"], { encoding: "utf8" }).stdout.trim();
+/* ---------------------------------------------------------------------------------------------- Flagsmith sign-in */
+// Done in the recorded page itself (a saved session does not carry over), and cut from the edit with `speed(0)`.
+async function flagsmithSignIn(page) {
+  const link = spawnSync("sh", ["-c", "docker compose --profile demo logs --no-color flagsmith 2>&1 | grep -o 'http://localhost:8000/password-reset/confirm/[^ ]*' | head -1"], { encoding: "utf8", cwd: COMPOSE_DIR }).stdout.trim();
   if (link) {
     await page.goto(link, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(5000);
     await page.locator("#password1").fill(FLAGSMITH_PASSWORD); await page.locator("#password2").fill(FLAGSMITH_PASSWORD);
@@ -79,26 +86,26 @@ async function flagsmithSession(browser) {
   await page.goto(`${FLAGSMITH}/login`, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(4000);
   await page.locator("#email").fill("admin@example.com"); await page.locator("#password").fill(FLAGSMITH_PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click(); await page.waitForTimeout(6000);
-  const state = await ctx.storageState();
-  await ctx.close();
-  return state;
 }
 
 /* ---------------------------------------------------------------------------------------------- main */
 async function main() {
   if (!ENV_KEY) throw new Error("Set FLAGSMITH_ENVIRONMENT_KEY (the 22-character client-side key printed by the flagsmith-keys job).");
   const browser = await chromium.launch();
-  log("signing in to Flagsmith off camera");
-  const storageState = await flagsmithSession(browser);
-  log("waiting for the incident to open (the Sentinel needs two full minutes of bad traffic)");
-  await waitForState(["AWAITING_APPROVAL"], 12 * 60_000, "the incident to open");
-
-  const ctx = await browser.newContext({ viewport: { width: W, height: H }, storageState, recordVideo: { dir: OUT, size: { width: W, height: H } } });
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: OUT, size: { width: W, height: H } } });
   const page = await ctx.newPage();
   const t0 = Date.now();
   const marks = [];
-  const mark = (label, speed) => marks.push({ t: (Date.now() - t0) / 1000, label, speed });
+  // `speed(f)` sets the playback speed of the edited video from this moment on. "auto" picks the factor that fits the time limit.
+  const speed = (f) => marks.push({ t: (Date.now() - t0) / 1000, speed: f });
   const hold = (s) => page.waitForTimeout(s * 1000);
+  // Everything until the next speed mark is cut from the edit (speed 0): signing in to Flagsmith and waiting for the incident.
+  speed(0);
+  log("signing in to Flagsmith (cut from the video)");
+  await flagsmithSignIn(page);
+  log("waiting for the incident to open (the Sentinel needs two full minutes of bad traffic)");
+  await waitForState(["AWAITING_APPROVAL"], 12 * 60_000, "the incident to open");
+  speed(1);
   const featuresUrl = `${FLAGSMITH}/project/1/environment/${ENV_KEY}/features`;
 
   // 1. Title and the problem
@@ -121,7 +128,7 @@ ${esc(good)}</pre><p class="sub">Real output, read live just now.</p>`);
 
   // 4. Flagsmith: six flags just changed
   await card(page, "");
-  await page.goto(featuresUrl, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(6000);
+  await page.goto(featuresUrl, { waitUntil: "domcontentloaded" }); speed(4); await page.waitForTimeout(6000); speed(1);
   await caption(page, "In Flagsmith itself: six flags were just changed. Which one broke checkout?");
   await hold(6);
 
@@ -139,6 +146,7 @@ ${esc(good)}</pre><p class="sub">Real output, read live just now.</p>`);
   const confirm = await page.locator("#env-confirm").getAttribute("placeholder");
   await caption(page, "Gate 1. A person approves what Flag Bisect may touch: which flags, how big a canary, how many rounds.");
   await page.locator("#env-confirm").fill(confirm);
+  await page.locator("#env-canary").fill("10");   // the documented demo uses a 10% canary: a smaller one decides more slowly
   await page.locator("#env-reason").fill("10% canary is acceptable");
   await hold(5);
   await page.getByRole("button", { name: "Approve and start probing" }).click();
@@ -147,7 +155,7 @@ ${esc(good)}</pre><p class="sub">Real output, read live just now.</p>`);
   await hold(6);
 
   // 7. Flagsmith shows the canary segment (real time)
-  await page.goto(`${FLAGSMITH}/project/1/segments`, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(6000);
+  await page.goto(`${FLAGSMITH}/project/1/segments`, { waitUntil: "domcontentloaded" }); speed(4); await page.waitForTimeout(6000); speed(1);
   await caption(page, "In Flagsmith: the canary is a real percentage-split segment, with segment overrides. Flagsmith decides who is in it.");
   await hold(7);
 
@@ -156,10 +164,10 @@ ${esc(good)}</pre><p class="sub">Real output, read live just now.</p>`);
   await page.getByRole("heading", { name: "Incident Room" }).waitFor();
   await tag(page, "TIME-LAPSE");
   await caption(page, "Probing. Real time: about five minutes. Sped up here.");
-  mark("probing", "fast");
+  speed("auto");
   await waitForState(["IDENTIFIED"], 20 * 60_000, "the culprit to be identified");
   await page.getByRole("heading", { name: "Propose the remediation" }).waitFor({ timeout: 60_000 });
-  mark("probing-end");
+  speed(1);
   await tag(page, "");
   await caption(page, "The culprit is named: new_tax_engine. Confirmed by a probe that reverts only that flag.");
   await hold(7);
@@ -196,15 +204,20 @@ ${esc(good)}</pre><p class="sub">Real output, read live just now.</p>`);
   await hold(6);
 
   // 11. Resolved
+  await tag(page, "TIME-LAPSE");
+  await caption(page, "Waiting for the failure rate to settle after the fix. Sped up.");
+  speed(10);
   await waitForState(["RESOLVED"], 10 * 60_000, "the incident to resolve");
+  speed(1);
+  await tag(page, "");
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator(".hero .chip", { hasText: "RESOLVED" }).waitFor({ timeout: 30_000 });
   await caption(page, "Resolved. The failure rate is back near its baseline. The other five changes stayed live.");
   await hold(7);
-  await page.goto(featuresUrl, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(6000);
+  await page.goto(featuresUrl, { waitUntil: "domcontentloaded" }); speed(4); await page.waitForTimeout(6000); speed(1);
   await caption(page, "Flagsmith is the source of truth: only new_tax_engine is off. The other five changes are still on.");
   await hold(7);
-  await page.goto(`${FLAGSMITH}/project/1/segments`, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(5000);
+  await page.goto(`${FLAGSMITH}/project/1/segments`, { waitUntil: "domcontentloaded" }); speed(4); await page.waitForTimeout(5000); speed(1);
   await caption(page, "And the canary segment is gone. Nothing was left behind.");
   await hold(5);
   const fixed = await shop(GIFT_SHOPPER);
@@ -215,27 +228,47 @@ ${esc(fixed)}</pre><p class="sub">Real output, read live just now.</p>`);
   // 12. Close
   await card(page, `<h1>Use it on your own Flagsmith</h1><p>1. Build the sidecar.<br>2. Give it your Flagsmith URL, the environment key, a Master API key, and one token per approver.<br>3. Have your servers report each request's outcome and the flags it was served.</p><p class="sub">github.com/victrvondoom/rollout-guard &middot; BSD-3-Clause &middot; SETUP.md has the commands.<br>Simulated load, real failures. Not run on production traffic.</p>`);
   await hold(8);
-  mark("end");
   const total = (Date.now() - t0) / 1000;
   const video = await page.video().path();
   await ctx.close();
   await browser.close();
-
-  /* ------------------------------------------------------------------------------------------ edit */
   const raw = resolve(OUT, "demo-raw.webm");
   if (existsSync(raw)) rmSync(raw);
   renameSync(video, raw);
-  const fast = marks.find((m) => m.label === "probing"), fastEnd = marks.find((m) => m.label === "probing-end");
-  const fastLen = fastEnd.t - fast.t, normalLen = total - fastLen;
-  const TARGET = 172;                                           // seconds, under the 3 minute limit
-  const factor = Math.max(1, Math.ceil(fastLen / Math.max(8, TARGET - normalLen)));
-  const parts = [{ a: 0, b: fast.t, f: 1 }, { a: fast.t, b: fastEnd.t, f: factor }, { a: fastEnd.t, b: total, f: 1 }];
-  const filter = parts.map((p, i) => `[0:v]trim=start=${p.a.toFixed(2)}:end=${p.b.toFixed(2)},setpts=(PTS-STARTPTS)/${p.f}[v${i}]`).join(";") + `;${parts.map((_, i) => `[v${i}]`).join("")}concat=n=${parts.length}:v=1:a=0[out]`;
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", raw, "-filter_complex", filter, "-map", "[out]", "-r", "30", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", resolve(OUT, "demo-draft.mp4")]);
-  const length = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", resolve(OUT, "demo-draft.mp4")], { encoding: "utf8" }));
-  log(`raw ${total.toFixed(0)} s; time-lapse x${factor} on ${fastLen.toFixed(0)} s; draft is ${length.toFixed(1)} s`);
-  if (length >= 180) log("WARNING: the draft is not under 3 minutes. Shorten the holds or raise the speed-up.");
-  log(`wrote ${resolve(OUT, "demo-draft.mp4")}`);
+  // Save the timeline first, so a failed edit can be redone with `--edit` without recording again.
+  writeFileSync(resolve(OUT, "demo-marks.json"), JSON.stringify({ total, marks }, null, 1));
+  edit();
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+/* ---------------------------------------------------------------------------------------------- edit */
+/** Cuts the raw recording into three parts, speeds up the probing wait, and joins them. Each part is encoded on its own
+ *  (a single trim-and-concat filter over a long video buffers the whole video in memory and can be killed). */
+function edit() {
+  const { total, marks } = JSON.parse(readFileSync(resolve(OUT, "demo-marks.json"), "utf8"));
+  const raw = resolve(OUT, "demo-raw.webm");
+  const TARGET = 172;                                           // seconds, under the 3 minute limit
+  // Turn the speed marks into segments: [a, b) played at factor f.
+  const segs = [];
+  let at = 0, current = 1;
+  for (const m of marks.filter((x) => x.speed !== undefined).sort((x, y) => x.t - y.t)) { if (m.t > at) segs.push({ a: at, b: m.t, f: current }); at = Math.max(at, m.t); current = m.speed; }
+  segs.push({ a: at, b: total, f: current });
+  const fixed = segs.filter((s) => s.f !== "auto" && s.f !== 0).reduce((sum, s) => sum + (s.b - s.a) / s.f, 0);
+  const autoLen = segs.filter((s) => s.f === "auto").reduce((sum, s) => sum + (s.b - s.a), 0);
+  const factor = autoLen > 0 ? Math.max(1, Math.ceil(autoLen / Math.max(8, TARGET - fixed))) : 1;
+  const parts = segs.map((s) => ({ ...s, f: s.f === "auto" ? factor : s.f })).filter((s) => s.f !== 0 && s.b - s.a > 0.2);
+  const files = parts.map((p, i) => {
+    const out = resolve(OUT, `part-${i}.mp4`);
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", p.a.toFixed(2), "-to", p.b.toFixed(2), "-i", raw, "-vf", `setpts=PTS/${p.f}`, "-r", "30", "-an", "-c:v", "libx264", "-preset", "veryfast", "-threads", "2", "-pix_fmt", "yuv420p", "-crf", "23", out]);
+    return out;
+  });
+  const list = resolve(OUT, "parts.txt");
+  writeFileSync(list, files.map((f) => `file '${f}'`).join("\n"));
+  const draft = resolve(OUT, "demo-draft.mp4");
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", draft]);
+  const length = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", draft], { encoding: "utf8" }));
+  log(`raw ${total.toFixed(0)} s in ${parts.length} parts; probing sped up x${factor}; draft is ${length.toFixed(1)} s`);
+  if (length >= 180) log("WARNING: the draft is not under 3 minutes. Shorten the holds or raise the speed-up.");
+  log(`wrote ${draft}`);
+}
+
+if (process.argv.includes("--edit")) edit(); else main().catch((e) => { console.error(e); process.exit(1); });

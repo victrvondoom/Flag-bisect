@@ -25,6 +25,8 @@ cd variantshield
 FLAGSMITH_ENVIRONMENT_KEY=<the 22-character key> node ../flag-bisect-demo/recorder/record.mjs   # writes demo-out/demo-draft.mp4
 ```
 
+It keeps the raw recording and its timeline, so if the edit fails you can redo only the edit with `node ../flag-bisect-demo/recorder/record.mjs --edit`. Signing in to Flagsmith and waiting for the incident are cut from the video; the probing wait and the wait for recovery are sped up and labelled "TIME-LAPSE".
+
 The older material for the optional "built into Flagsmith" version (patch, `demo.py`, logs and screenshots) is
 in [`../flagsmith-changes/`](../flagsmith-changes/).
 
