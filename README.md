@@ -17,6 +17,11 @@ This project was built for **Toggle Wars: The Flagsmith Experimentation Hackatho
 This repository also contains **VariantShield**, in the [`variantshield/`](variantshield/) folder. It adds reliability guardrails to self-hosted Flagsmith experiments. Its own README, licence (BSD-3-Clause) and setup guide are inside that folder.
 
 
+## Flag Bisect (included)
+
+[`flag-bisect-demo/`](flag-bisect-demo/) is a sidecar tool that runs beside an unmodified Flagsmith. The changes to Flagsmith's own code are in [`flagsmith-changes/`](flagsmith-changes/), as a patch with instructions.
+
+
 ## Why it exists
 
 Flagsmith can turn a flag on for a segment with one click. A safer release does this in stages:
