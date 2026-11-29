@@ -7,6 +7,8 @@ import { chip, h, table, toast } from "./ui.js";
 
 const reducedMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888";
+/** replaceChildren/append render a null child as the text "null"; conditional children go through this instead. */
+const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
 const fmt = (v) => (v === null || v === undefined ? "—" : typeof v === "string" ? v : JSON.stringify(v));
 const n = (x) => Number(x).toLocaleString();
 const srcText = (s) => (!s ? "—" : s.kind === "segment_override" ? `segment “${s.segmentName}” (priority ${s.priority ?? "?"})` : s.kind === "identity_override" ? "identity override" : s.kind === "environment_default" ? "environment default" : "unknown");
@@ -263,14 +265,14 @@ export async function rehearsalView(ctx) {
   let inspectSeq = 0;
   async function inspect(identifier) {
     const mine = ++inspectSeq; // a later click wins even if its response arrives first
-    side.replaceChildren(h("p", { class: "muted" }, `Evaluating ${identifier}…`));
+    fill(side, h("p", { class: "muted" }, `Evaluating ${identifier}…`));
     try {
       const r = await api("POST", "/api/rehearsal/explain", { source, identifier, proposal });
       if (mine !== inspectSeq) return;
       const flagsAll = [...new Set([...Object.keys(r.before.flags), ...Object.keys(r.after?.flags ?? {})])];
       const sb = r.before.segments.map((s) => s.name), sa = (r.after?.segments ?? []).map((s) => s.name);
       const why = report?.changedIdentities.find((c) => c.identifier === identifier);
-      side.replaceChildren(
+      fill(side, 
         h("h3", {}, identifier, " ", h("span", { class: "tag" }, "synthetic")),
         h("div", { class: "kv" }, Object.entries(r.identity.traits).flatMap(([k, v]) => [h("span", { class: "muted" }, k), h("span", {}, String(v))])),
         h("h4", {}, "Segments"),
@@ -286,14 +288,14 @@ export async function rehearsalView(ctx) {
         }),
         why ? h("div", { class: "banner" }, why.changes.map((c) => h("div", {}, h("b", {}, `${c.feature}: `), c.reason))) : h("p", { class: "muted" }, "This identity receives the same values under the proposal."),
         h("p", { class: "muted small" }, r.note));
-    } catch (e) { if (mine !== inspectSeq) return; side.replaceChildren(h("div", { class: "banner bad", role: "alert" }, `Could not explain ${identifier}: ${e.message}`)); }
+    } catch (e) { if (mine !== inspectSeq) return; fill(side, h("div", { class: "banner bad", role: "alert" }, `Could not explain ${identifier}: ${e.message}`)); }
   }
 
   async function run() {
     const my = ++seq;
     // the evidence button must only ever record the proposal whose result is on screen
     recordBtn.disabled = true;
-    if (!proposal || !(proposal.ops ?? []).length) { stats.replaceChildren(h("div", { class: "banner" }, "Write or pick a proposed change to see its impact.")); return; }
+    if (!proposal || !(proposal.ops ?? []).length) { fill(stats, h("div", { class: "banner" }, "Write or pick a proposed change to see its impact.")); return; }
     stats.classList.add("pending");
     try {
       const r = await api("POST", "/api/rehearsal/rehearse", { source, proposal, maxBlast: Number(maxBlast.value), ...(maxNovel.value === "" ? {} : { maxNovelPairs: Number(maxNovel.value) }) });
@@ -303,14 +305,14 @@ export async function rehearsalView(ctx) {
       render(r);
     } catch (e) {
       if (my !== seq) return;
-      stats.replaceChildren(h("div", { class: "banner bad", role: "alert" }, `Rehearsal failed: ${e.message}. No impact numbers are shown, because none were computed.`));
+      fill(stats, h("div", { class: "banner bad", role: "alert" }, `Rehearsal failed: ${e.message}. No impact numbers are shown, because none were computed.`));
     } finally { if (my === seq) stats.classList.remove("pending"); }
   }
 
   function render(r) {
     const g = r.gate, topCause = Object.entries(r.causes).sort((a, b) => b[1] - a[1])[0];
     const high = r.audit.proposed.filter((f) => f.severity === "high").length;
-    stats.replaceChildren(
+    fill(stats, 
       stat("Identities evaluated", n(r.totals.evaluated), `${r.population.kind}, seed ${r.population.seed}`),
       stat("Users changing", n(r.totals.changed), `${n(r.totals.unchanged)} unchanged`, r.totals.changed ? "bad" : "ok"),
       stat("Blast radius", `${r.totals.blastRadiusPct}%`, `CI limit ${g.maxBlast}%`, r.totals.blastRadiusPct > g.maxBlast ? "bad" : "ok"),
@@ -318,7 +320,7 @@ export async function rehearsalView(ctx) {
       stat("New flag pairs", n(r.atlas.novelPairs.length), r.atlas.novelPairs.length ? `${n(r.atlas.identitiesOnNovelPairs)} identities exposed` : "no untested interactions", r.atlas.novelPairs.length ? "bad" : "ok"),
       stat("Targeting findings", String(r.audit.proposed.length), `${high} high · ${r.audit.introduced.length} new`, high ? "warn" : ""),
       stat("Recommendation", g.recommendation, g.pass ? "CI gate would pass" : "CI gate would fail", g.recommendation === "BLOCK" ? "bad" : g.recommendation === "REVIEW" ? "warn" : "ok"));
-    verdict.replaceChildren(...[h("strong", {}, r.proposal.title ?? "Proposal"), " — ", r.proposal.ops.join("; "),
+    fill(verdict, ...[h("strong", {}, r.proposal.title ?? "Proposal"), " — ", r.proposal.ops.join("; "),
       g.reasons.length ? h("div", { class: "small" }, g.reasons.join(" · ")) : null,
       h("div", { class: "muted small" }, `Evaluated with the Flagsmith engine from flagsmith-nodejs ${r.engine.version} · read-only rehearsal, nothing was written to Flagsmith · baseline ${r.environment.baselineHash.slice(0, 12)}`)].filter(Boolean));
 
@@ -330,13 +332,13 @@ export async function rehearsalView(ctx) {
       planes.push({ kind: "proposed", value: Number(op.value), label: `${op.segment} ${op.value}` });
     }
     plot.set(r.points, planes);
-    planSel.replaceChildren(h("option", { value: "" }, "All plans"), ...r.points.plans.map((p) => h("option", { value: p }, p)));
-    countrySel.replaceChildren(h("option", { value: "" }, "All countries"), ...r.points.countries.map((p) => h("option", { value: p }, p)));
+    fill(planSel, h("option", { value: "" }, "All plans"), ...r.points.plans.map((p) => h("option", { value: p }, p)));
+    fill(countrySel, h("option", { value: "" }, "All countries"), ...r.points.countries.map((p) => h("option", { value: p }, p)));
     applyFilter();
 
     const A = r.atlas;
     const stateTxt = (x) => `${x.feature} = ${x.state === "off" ? "off" : x.state.slice(3)}`;
-    atlas.replaceChildren(
+    fill(atlas, 
       h("h3", {}, "Combination atlas — interaction risk"),
       h("p", { class: "muted small" }, `Every distinct combination of flag values the evaluated population receives: ${n(A.baseline.combinations)} today, ${n(A.proposed.combinations)} after the change (${n(A.baseline.pairs)} → ${n(A.proposed.pairs)} co-occurring flag-state pairs). Pair-only failures can only reach users through a pair that is served together, so a pair nobody has ever been served is untested territory.`),
       A.novelPairs.length
@@ -347,19 +349,19 @@ export async function rehearsalView(ctx) {
         h("td", {}, p.sample.slice(0, 3).map((id) => h("button", { class: "ghost small", onclick: () => { plot.select(id); void inspect(id); } }, id))))), { empty: "None." }),
       A.vanishedCombinations.length ? h("p", { class: "muted small" }, `${n(A.vanishedCombinations.length)} combination(s) will no longer be served to anyone.`) : null);
     const totalC = Object.values(r.causes).reduce((a, b) => a + b, 0) || 1;
-    causes.replaceChildren(h("h3", {}, "Why identities change"), ...Object.entries(r.causes).filter(([, v]) => v > 0).map(([k, v]) =>
+    fill(causes, h("h3", {}, "Why identities change"), ...Object.entries(r.causes).filter(([, v]) => v > 0).map(([k, v]) =>
       h("div", { class: "pf-bar" }, h("span", {}, CAUSE_LABEL[k]), h("span", { class: "pf-track" }, (() => { const el = h("span", { class: "pf-fill" }); el.style.width = `${(v / totalC * 100).toFixed(1)}%`; return el; })()), h("span", { class: "num" }, n(v)))),
       r.totals.flagValueChanges === 0 ? h("p", { class: "muted" }, "No flag decision changes for any evaluated identity.") : null);
-    features.replaceChildren(h("h3", {}, "Flags affected"), table(["Flag", { label: "Identities", num: true }, { label: "on → off", num: true }, { label: "off → on", num: true }, { label: "value", num: true }],
+    fill(features, h("h3", {}, "Flags affected"), table(["Flag", { label: "Identities", num: true }, { label: "on → off", num: true }, { label: "off → on", num: true }, { label: "value", num: true }],
       Object.entries(r.byFeature).map(([f, x]) => h("tr", {}, h("td", {}, h("code", {}, f)), h("td", { class: "num" }, n(x.changed)), h("td", { class: "num" }, n(x.enabledToDisabled)), h("td", { class: "num" }, n(x.disabledToEnabled)), h("td", { class: "num" }, n(x.valueChanged)))), { empty: "No flag changes." }));
-    segments.replaceChildren(h("h3", {}, "Segment membership"), table(["Segment", { label: "Now", num: true }, { label: "Proposed", num: true }, { label: "Gain", num: true }, { label: "Lose", num: true }],
+    fill(segments, h("h3", {}, "Segment membership"), table(["Segment", { label: "Now", num: true }, { label: "Proposed", num: true }, { label: "Gain", num: true }, { label: "Lose", num: true }],
       Object.entries(r.bySegment).map(([s, x]) => h("tr", {}, h("td", {}, s), h("td", { class: "num" }, n(x.before)), h("td", { class: "num" }, n(x.after)), h("td", { class: "num" }, x.gained ? `+${n(x.gained)}` : "0"), h("td", { class: "num" }, x.lost ? `−${n(x.lost)}` : "0")))),
       r.totals.lostSegment > r.totals.changed ? h("p", { class: "muted small" }, `${n(r.totals.lostSegment)} identities leave a segment, but only those whose served values differ count toward the blast radius; the rest are still served identical values by a higher-priority override.`) : null);
-    audit.replaceChildren(h("h3", {}, "Targeting audit (proposed configuration)"), table(["Severity", "Finding", "Evidence", "Suggestion"],
+    fill(audit, h("h3", {}, "Targeting audit (proposed configuration)"), table(["Severity", "Finding", "Evidence", "Suggestion"],
       r.audit.proposed.map((f) => h("tr", {}, h("td", {}, chip(f.severity === "high" ? "bad" : f.severity === "medium" ? "warn" : "info", f.severity)), h("td", {}, f.title, r.audit.introduced.some((x) => x.key === f.key) ? h("span", { class: "tag pf-lost" }, "new") : null, h("div", { class: "muted small" }, f.reason)), h("td", {}, h("span", { class: "tag" }, f.basis === "sample" ? "sample-based" : "definitive")), h("td", { class: "small" }, f.suggestion))), { empty: "No targeting findings." }),
       h("p", { class: "muted small" }, "Sample-based findings describe the evaluated sample only; they are not a proof about every possible identity."));
-    diff.replaceChildren(h("h3", {}, "Configuration diff"), h("pre", { class: "pre" }, JSON.stringify(proposal.ops, null, 2)));
-    people.replaceChildren(h("h3", {}, `Affected identities (${n(r.totals.changed)}${r.changedIdentities.length < r.totals.changed ? `, first ${n(r.changedIdentities.length)} listed` : ""})`),
+    fill(diff, h("h3", {}, "Configuration diff"), h("pre", { class: "pre" }, JSON.stringify(proposal.ops, null, 2)));
+    fill(people, h("h3", {}, `Affected identities (${n(r.totals.changed)}${r.changedIdentities.length < r.totals.changed ? `, first ${n(r.changedIdentities.length)} listed` : ""})`),
       table(["Identity", { label: "LTV ₹", num: true }, { label: "Orders", num: true }, "Flag", "Current → proposed", "Reason"],
         r.changedIdentities.slice(0, 120).flatMap((c) => c.changes.map((ch, j) => h("tr", {},
           h("td", {}, j === 0 ? h("button", { class: "ghost small", onclick: () => { plot.select(c.identifier); void inspect(c.identifier); } }, c.identifier) : ""),
@@ -369,7 +371,7 @@ export async function rehearsalView(ctx) {
   const proposalOps = () => proposal.ops ?? [];
   const stat = (label, value, sub, tone = "") => h("div", { class: `pf-stat ${tone}` }, h("div", { class: "muted small" }, label), h("div", { class: "pf-big" }, value), h("div", { class: "muted small" }, sub));
 
-  root.append(
+  fill(root,
     h("div", { class: "topbar" },
       h("div", {}, h("h1", {}, "Rehearsal"), h("p", { class: "muted sub" }, "You are about to change a flag. Here are the people who will be affected, and why — rehearsed against the real Flagsmith evaluation engine before anything ships.")),
       h("div", { class: "ctl" }, h("label", { for: "pf-source", class: "muted small" }, "Environment"), sourceSel, h("label", { for: "pf-proposal", class: "muted small" }, "Proposed change"), picker, h("label", { for: "pf-max", class: "muted small" }, "CI limit %"), maxBlast, h("label", { for: "pf-novel", class: "muted small" }, "Max new pairs"), maxNovel, recordBtn)),

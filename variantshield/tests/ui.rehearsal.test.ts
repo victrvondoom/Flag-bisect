@@ -35,6 +35,9 @@ describe("Rehearsal in a real browser", () => {
     await page.getByRole("navigation").getByRole("link", { name: "Rehearsal" }).click();
     await page.getByRole("heading", { name: "Rehearsal", exact: true }).waitFor();
     await page.getByText(`${expected.totals.blastRadiusPct}%`, { exact: true }).waitFor();
+    // regression: a conditional child once rendered as the literal text "null" under the toolbar
+    const stray = await page.evaluate(() => { const w = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT); let n, k = 0; while ((n = w.nextNode())) if (/^(null|undefined|NaN)$/.test(n.textContent!.trim())) k++; return k; });
+    assert.equal(stray, 0, "no text node may read null/undefined/NaN");
     const statsText = await page.locator(".pf-stats").innerText();
     assert.match(statsText, /5,004/);
     assert.match(statsText, new RegExp(expected.totals.changed.toLocaleString("en-US")));
