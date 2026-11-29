@@ -13,6 +13,9 @@
  *   FLAGSMITH_URL=... FLAGSMITH_ENVIRONMENT_KEY=... FLAGSMITH_ADMIN_TOKEN=...  (or FLAGSMITH_ADMIN_API_KEY)
  *   VARIANTSHIELD_URL=http://127.0.0.1:8787 VARIANTSHIELD_INGEST_KEY=... VARIANTSHIELD_ADMIN_TOKEN=...
  *   node scripts/storefront.ts [--culprit new_tax_engine | --culprit fast_checkout+new_tax_engine] [--rps 60] [--auto] [--webhook <secret>]
+ *
+ * With `--shop-url http://shop:8080` the shoppers call the demo shop (apps/demo-shop) over HTTP, so failures come from a real
+ * bug in real code and the shop itself reports each outcome. Without it, this script decides failures with a random number.
  */
 import { setTimeout as sleep } from "node:timers/promises";
 import { mulberry32 } from "../packages/bisect/src/simulate.ts";
@@ -26,6 +29,7 @@ const culprit = (arg("culprit", "new_tax_engine") ?? "new_tax_engine").split("+"
 const RPS = Number(arg("rps", "60"));
 const AUTO = process.argv.includes("--auto");
 const HOOK = arg("webhook");
+const SHOP = arg("shop-url")?.replace(/\/+$/, "");
 const rnd = mulberry32(2026);
 
 type V = { enabled: boolean; value: string | null };
@@ -143,7 +147,24 @@ const worker = async (): Promise<void> => {
     if (wait > 0) await sleep(wait);
   }
 };
-const workers = Array.from({ length: 8 }, () => worker());
+// Real-shop mode: the shopper only sends a request. The shop reports the outcome and the flags it served.
+const shopWorker = async (): Promise<void> => {
+  while (!stop) {
+    const identity = `shopper-${Math.floor(rnd() * 8000)}`;
+    const t0 = Date.now();
+    try {
+      const res = await fetch(`${SHOP}/checkout`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identity }) });
+      await res.arrayBuffer();
+      if (res.status === 503) skipped++; else { sent++; if (res.status !== 200) failed++; }
+    } catch (e) {
+      skipped++; if (skipped % 20 === 1) log(`a request to the shop failed (${String(e).slice(0, 90)}); skipped, ${skipped} so far`);
+      await sleep(500); continue;
+    }
+    const wait = 1000 / (RPS / 8) - (Date.now() - t0);
+    if (wait > 0) await sleep(wait);
+  }
+};
+const workers = Array.from({ length: 8 }, () => (SHOP ? shopWorker() : worker()));
 const started = Date.now();
 while (Date.now() - started < 45 * 60_000) {
   await sleep(5000);
