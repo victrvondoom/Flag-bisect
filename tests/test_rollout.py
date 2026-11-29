@@ -19,22 +19,35 @@ FEATURE_ID = 12
 ENV_ID = 3
 SEGMENT_A = 5
 SEGMENT_B = 6
+SEGMENT_C = 7
 
 
 class FakeFlagsmith:
     """Holds one flag: an environment default and two segment overrides."""
 
-    def __init__(self, fail_patch_number: int | None = None) -> None:
+    def __init__(
+        self,
+        fail_patch_number: int | None = None,
+        network_fail_patch_number: int | None = None,
+        extra_segment: bool = False,
+    ) -> None:
         self.states: dict[int, bool] = {1: False, 2: False, 3: False}
+        self.network_fail_patch_number = network_fail_patch_number
+        self.extra_segment = extra_segment
+        if extra_segment:
+            self.states[4] = False
         self.patches: list[tuple[str, bool]] = []
         self.fail_patch_number = fail_patch_number
-        self.overrides_present = [SEGMENT_A, SEGMENT_B]
+        self.overrides_present = (
+            [SEGMENT_A, SEGMENT_B, SEGMENT_C] if extra_segment else [SEGMENT_A, SEGMENT_B]
+        )
 
     def _paths(self) -> dict[str, int]:
         return {
             f"/api/v1/environments/{ENV_KEY}/featurestates/1/": 1,
             "/api/v1/features/featurestates/2/": 2,
             "/api/v1/features/featurestates/3/": 3,
+            "/api/v1/features/featurestates/4/": 4,
         }
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -52,13 +65,19 @@ class FakeFlagsmith:
                     "enabled": self.states[state_id],
                     "feature_segment": {"segment": segment, "priority": 0},
                 }
-                for state_id, segment in ((2, SEGMENT_A), (3, SEGMENT_B))
+                for state_id, segment in (
+                    ((2, SEGMENT_A), (3, SEGMENT_B), (4, SEGMENT_C))
+                    if self.extra_segment
+                    else ((2, SEGMENT_A), (3, SEGMENT_B))
+                )
                 if segment in self.overrides_present
             ]
             return httpx.Response(200, json={"results": results})
         if request.method == "PATCH" and path in self._paths():
             enabled = json.loads(request.content)["enabled"]
             self.patches.append((path, enabled))
+            if self.network_fail_patch_number == len(self.patches):
+                raise httpx.ConnectError("network down", request=request)
             if self.fail_patch_number == len(self.patches):
                 return httpx.Response(500, text="boom")
             self.states[self._paths()[path]] = enabled
@@ -278,3 +297,54 @@ def test_build_parser__api_url_after_command__is_read(tmp_path: Path) -> None:
 
     # Then the URL is kept
     assert args.api_url == "http://example/api/v1"
+
+
+def test_run__network_error_mid_rollout__rolls_back_and_raises(tmp_path: Path) -> None:
+    # Given the third write loses the network after two writes succeeded
+    fake = FakeFlagsmith(network_fail_patch_number=3)
+    plan = _plan(ROLLOUT_STEPS, tmp_path)
+
+    # When the rollout runs
+    # Then the error is raised and every state is back where it started
+    with pytest.raises(httpx.ConnectError):
+        _run(fake, plan, tmp_path, apply=True)
+    assert fake.states == {1: False, 2: False, 3: False}
+
+
+def test_run__operator_interrupts__rolls_back_and_reraises(tmp_path: Path) -> None:
+    # Given the operator presses Ctrl-C at the second confirmation
+    fake = FakeFlagsmith()
+    plan = _plan(ROLLOUT_STEPS, tmp_path)
+
+    def interrupt_on_second(_prompt: str) -> bool:
+        if fake.patches:
+            raise KeyboardInterrupt
+        return True
+
+    # When the rollout runs
+    # Then the interrupt is raised and the first step is rolled back
+    with fake.client() as client, pytest.raises(KeyboardInterrupt):
+        rollout.run(
+            client,
+            plan,
+            apply=True,
+            confirm=interrupt_on_second,
+            snapshot_dir=tmp_path / "snapshots",
+            report=lambda _line: None,
+        )
+    assert fake.states == {1: False, 2: False, 3: False}
+
+
+def test_run__plan_touches_some_overrides__snapshot_holds_only_those(tmp_path: Path) -> None:
+    # Given a flag with a third override that this plan does not name
+    fake = FakeFlagsmith(extra_segment=True)
+    plan = _plan(ROLLOUT_STEPS, tmp_path)
+
+    # When the plan is applied
+    _, snapshot = _run(fake, plan, tmp_path, apply=True)
+
+    # Then the snapshot names only the states the plan touches
+    assert snapshot is not None
+    saved_paths = {state["path"] for state in json.loads(snapshot.read_text())["states"]}
+    assert "/features/featurestates/4/" not in saved_paths
+    assert "/features/featurestates/2/" in saved_paths

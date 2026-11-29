@@ -144,7 +144,9 @@ def run(
             report(f"- {step.name}: " + (_describe(changes) if changes else "no change"))
         return None
 
-    document = snapshot_document(plan, default, overrides)
+    # Only the states this plan names are saved and later restored.
+    touched = {segment: overrides[segment] for segment in plan.segment_ids}
+    document = snapshot_document(plan, default, touched)
     snapshot_path = write_snapshot(snapshot_dir, document)
     report(f"Snapshot saved: {snapshot_path}")
 
@@ -159,8 +161,9 @@ def run(
                 client.set_enabled(change.ref, change.enabled)
                 report(f"  set {change.ref.label} to {change.enabled}")
             report(f"- {step.name}: done")
-    except (FlagsmithError, OSError) as error:
-        report(f"Rollout stopped: {error}")
+    except BaseException as error:
+        # Any failure, including a network error or Ctrl-C, restores the starting states.
+        report(f"Rollout stopped: {error or type(error).__name__}")
         for line in restore(client, document):
             report(f"  {line}")
         report("Rolled back to the snapshot.")

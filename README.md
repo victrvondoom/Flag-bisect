@@ -1,6 +1,6 @@
 # rollout-guard
 
-rollout-guard changes one feature flag in steps. It saves the flag's current state first, so you can always go back.
+rollout-guard changes one feature flag in steps. It saves the flag's current state first, so you can go back if a step fails or you stop.
 
 It works with a self-hosted Flagsmith server and uses only the public REST API.
 
@@ -135,7 +135,7 @@ Create these, so the plan has something to change:
 
 ### 2. Get the IDs
 
-You need four numbers and one key:
+You need three numbers and two keys:
 
 | Value | Where to find it |
 | --- | --- |
@@ -180,7 +180,7 @@ You need Docker with Compose v2.
    curl -o docker-compose.yml https://raw.githubusercontent.com/Flagsmith/flagsmith/main/docker-compose.yml
    ```
 
-2. Start Flagsmith and wait until it is healthy:
+2. Start Flagsmith and wait until it answers at http://localhost:8000:
 
    ```bash
    docker compose -f docker-compose.yml up -d
@@ -210,7 +210,14 @@ You need Docker with Compose v2.
      run --rm rollout-guard run /app/plans/my-plan.yaml
    ```
 
-6. Apply the plan, then roll back, with the same command plus `--apply`, then `rollback`.
+6. Apply the plan with the same command plus `--apply`. To roll back, run:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml \\
+     run --rm rollout-guard rollback /app/snapshots/<file>.json --apply
+   ```
+
+   Replace `<file>.json` with the newest file in your `snapshots/` folder.
 
 **How the containers connect.** The tool container joins the same Docker network as Flagsmith. It reaches the API at `http://flagsmith:8000/api/v1`. Snapshots and plans are kept on your machine through the `snapshots/` and `plans/` folders.
 
@@ -242,6 +249,12 @@ Apply the plan, confirming each step:
 
 ```bash
 rollout-guard run my-plan.yaml --apply
+```
+
+To use a different Flagsmith address, add `--api-url` after the command name, or set `FLAGSMITH_API_URL`:
+
+```bash
+rollout-guard run my-plan.yaml --api-url http://localhost:8000/api/v1
 ```
 
 Apply the plan without asking, for example in a script:
@@ -277,7 +290,8 @@ steps:
 | --- | --- |
 | `feature_id` | The flag to change |
 | `environment_id` | The environment that holds the flag |
-| `environment_key` | The same environment, used for the default state |
+| `environment_key` | The environment's client-side key, used to read the default state |
+| `name` | A label for the step, shown in messages. Required for every step. |
 | `steps` | The steps, applied in order |
 | `segments` | Segment overrides to set in this step |
 | `environment_default` | Set the flag's default (`true` or `false`) in this step |
@@ -320,7 +334,7 @@ The tool changes only the `enabled` field. It does not change flag values or var
 pytest
 ```
 
-There are 10 tests. They use a fake Flagsmith server in memory, so they run without Docker or a database. They check:
+There are 14 tests. They use a fake Flagsmith server in memory, so they run without Docker or a database. They check:
 
 - bad plan files are rejected,
 - steps that change nothing are rejected,
@@ -361,14 +375,19 @@ The endpoint shapes come from reading the Flagsmith source code. A live run is t
 
 ```
 src/rollout_guard/
+  __main__.py  lets you run the package with python -m
   cli.py       command line
   plan.py      plan file reader and checks
   rollout.py   snapshot, steps, restore
   client.py    HTTP calls to Flagsmith
 tests/         tests against a fake server
 examples/      sample plan
+plans/         your plan files for Docker (the example is a template)
+Dockerfile                       builds the tool image
+docker-compose.rollout-guard.yml adds the tool to Flagsmith's compose stack
+SUBMISSION.md  text for the hackathon form
 ```
 
 ## Licence
 
-Same terms as the Flagsmith repository. See `LICENSE.md` in that repository.
+Not chosen yet. This repository has no `LICENSE` file. The project owner must pick a licence before the code is reused.
