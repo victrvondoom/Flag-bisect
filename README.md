@@ -160,6 +160,62 @@ export FLAGSMITH_API_URL=http://localhost:8000/api/v1
 
 The key is sent only in the request header. The tool never prints it or saves it to a snapshot.
 
+## Run with Docker
+
+This runs the tool and Flagsmith together, with no local Python setup.
+
+You need Docker with Compose v2.
+
+1. Get the Flagsmith compose file into this folder:
+
+   ```bash
+   curl -o docker-compose.yml https://raw.githubusercontent.com/Flagsmith/flagsmith/main/docker-compose.yml
+   ```
+
+2. Start Flagsmith and wait until it is healthy:
+
+   ```bash
+   docker compose -f docker-compose.yml up -d
+   docker compose -f docker-compose.yml ps
+   ```
+
+   Open http://localhost:8000 and create the admin account, project, environment, feature, two segments and their overrides.
+
+3. Create a Master API key in the dashboard. Export it for this shell only:
+
+   ```bash
+   export FLAGSMITH_TOKEN=your-master-api-key
+   ```
+
+4. Copy the plan template and fill in your numbers:
+
+   ```bash
+   mkdir -p plans snapshots
+   cp plans/plan.example.yaml plans/my-plan.yaml
+   ```
+
+5. Build and run the tool, with a dry run first:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml build rollout-guard
+   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml \
+     run --rm rollout-guard run /app/plans/my-plan.yaml
+   ```
+
+6. Apply the plan, then roll back, with the same command plus `--apply`, then `rollback`.
+
+**How the containers connect.** The tool container joins the same Docker network as Flagsmith. It reaches the API at `http://flagsmith:8000/api/v1`. Snapshots and plans are kept on your machine through the `snapshots/` and `plans/` folders.
+
+## Troubleshooting
+
+| Symptom | Likely cause | What to check |
+| --- | --- | --- |
+| `could not reach Flagsmith` | Flagsmith is not up yet | `docker compose ps` shows `healthy` |
+| `Set FLAGSMITH_TOKEN` | The key is not set in this shell | `echo $FLAGSMITH_TOKEN` is not empty |
+| HTTP 401 or 403 | Key is wrong, or it is an environment key | Use a Master API key, not an environment key |
+| `No segment override exists` | An override is missing | Create the override for that segment in the dashboard |
+| HTTP 404 | A plan id is wrong | Check `feature_id`, `environment_id` and `segment_id` |
+
 ## Usage
 
 Copy the example plan and fill in your IDs:

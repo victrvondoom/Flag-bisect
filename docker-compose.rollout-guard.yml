@@ -1,0 +1,19 @@
+# Adds the rollout-guard tool to the Flagsmith stack from the official compose file.
+#
+# Usage (from the folder that holds docker-compose.yml from Flagsmith):
+#   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml \
+#     run --rm rollout-guard run /app/plans/my-plan.yaml
+#
+# The tool talks to the "flagsmith" service by its name on the shared network.
+services:
+  rollout-guard:
+    build: .
+    depends_on:
+      flagsmith:
+        condition: service_started
+    environment:
+      FLAGSMITH_API_URL: http://flagsmith:8000/api/v1
+      FLAGSMITH_TOKEN: ${FLAGSMITH_TOKEN:?Set FLAGSMITH_TOKEN to a Master API key first}
+    volumes:
+      - ./snapshots:/app/snapshots
+      - ./plans:/app/plans
