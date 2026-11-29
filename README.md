@@ -1,5 +1,7 @@
 # Flag Bisect
 
+[![CI](https://github.com/victrvondoom/rollout-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/victrvondoom/rollout-guard/actions/workflows/ci.yml)
+
 **Six flags changed and checkout broke. Which one did it?**
 
 Flag Bisect finds the flag change that caused a regression, on your own self-hosted [Flagsmith](https://github.com/Flagsmith/flagsmith), without rolling everything back.
@@ -7,7 +9,7 @@ It reverts a few of the changes for a small canary of users, compares the canary
 A person approves before anything changes in Flagsmith. A different person approves before the fix reaches everyone.
 
 - **Hackathon:** Toggle Wars, the Flagsmith Experimentation Hackathon. **Track 03: Build on Open Source Flagsmith.**
-- **What it is:** a dashboard (the Incident Room) and a sidecar service that works through Flagsmith's public REST API. Flagsmith itself is not modified.
+- **What it is:** a dashboard (the Incident Room) and a sidecar service that works through Flagsmith's public REST API. Flagsmith itself is not modified. The demo includes a small **sample shop whose new tax code has a real bug behind a flag**, so the failures come from real code.
 - **How Flagsmith is used:** Flagsmith holds the flags, the canary segment and the segment overrides. Flag Bisect reads flags, creates a `PERCENTAGE_SPLIT` segment, writes segment overrides, restores the culprit and reads it back. Flagsmith itself decides who gets which flag during every probe.
 - **Run it (one command):**
 
@@ -16,9 +18,22 @@ A person approves before anything changes in Flagsmith. A different person appro
   ```
 
   Then open http://localhost:8787. Full steps, screens and troubleshooting: [SETUP.md](SETUP.md).
-- **Verified and not verified:** see [What was verified](#what-was-verified). In short, the one-command stack was run against Flagsmith's published image on 29 Nov 2026, with **simulated shoppers**. It has not been run on real production traffic.
+- **Verified and not verified:** see [What was verified](#what-was-verified). In short, the one-command stack was run against Flagsmith's published image on 29 Nov 2026. The load is **simulated**; the failures are real exceptions in the sample shop. It has not been run on real production traffic.
 
 ![The Incident Room after the fix: the culprit is named, the other five changes stay on](docs/evidence/live-run-2026-11-29/run2/incident-room-resolved.png)
+
+## See the bug yourself
+
+With the demo running (`docker compose --profile demo up --build`), the sample shop is on http://localhost:8080. Its new tax code, behind the flag `new_tax_engine`, throws for any basket that contains a gift card (gift cards have no tax class). Before the demo's "deploy" the same request works; after it, it does not:
+
+```bash
+curl -s -X POST localhost:8080/checkout -d '{"identity":"shopper-5"}'   # a basket with a gift card
+# before the deploy: HTTP 200 with the basket and its tax
+# after the deploy:  {"error":"internal_error"}   (HTTP 500)
+curl -s -X POST localhost:8080/checkout -d '{"identity":"shopper-1"}'   # no gift card: HTTP 200 either way
+```
+
+About 8% of shoppers have a gift card, and about 1% of all requests fail anyway (a simulated payment-gateway timeout). That is the 1% to 9% jump Flag Bisect has to explain. The shop is [`variantshield/apps/demo-shop/`](variantshield/apps/demo-shop/src/shop.ts), about 150 lines.
 
 ## Why
 
@@ -65,7 +80,7 @@ flowchart LR
   subgraph FS["Your Flagsmith (unmodified)"]
     API["Flagsmith REST API"] --- DB[("Postgres")]
   end
-  APP["Your servers"] -- "ask which flags each user gets" --> API
+  APP["Your servers<br/>(in the demo: the sample shop)"] -- "ask which flags each user gets" --> API
   APP -- "POST /api/bisect/signals<br/>outcome + flags served" --> FB
   subgraph FB["Flag Bisect sidecar :8787"]
     SW["Swarm: Sentinel, Archivist, Profiler,<br/>Guardian, Prober, Judge, Scribe"] --- SQL[("SQLite: incidents,<br/>probes, ledger")]
@@ -116,6 +131,14 @@ $$
 
 The next set $R$ is the one expected to teach the most (highest expected information gain). A probe needs about $1/\Delta^2$ times more traffic as the regression size $\Delta$ shrinks, so small regressions on low traffic take longer, or end as inconclusive.
 
+Requests are not independent when a bug depends on **who the user is**: the same shoppers fail every time, and a canary is a fixed set of identities, so which identities it holds shifts its failure rate however long it runs. Running a real bug showed the Judge being fooled by this. It now treats each identity as one unit. For $k$ identities with $n_j$ requests and $f_j$ failures each, and $p = \sum f_j / \sum n_j$:
+
+$$
+\operatorname{Var}(p) \;=\; \frac{k}{k-1}\,\frac{\sum_j \left(f_j - p\,n_j\right)^2}{\left(\sum_j n_j\right)^2}
+$$
+
+With one request per identity this is the usual binomial variance, so independent traffic is judged as before.
+
 ## What was verified
 
 All of this was run on **29 November 2026**, from this repository's `main`, on a Linux sandbox with Docker 29.9.3.
@@ -123,11 +146,11 @@ The evidence (logs, the full incident record, screenshots, image IDs) is in [`do
 
 | What | Command | Result |
 |---|---|---|
-| **One-command stack on Flagsmith's published image, end to end** | `docker compose --profile demo up` from the repo root, then `python3 flag-bisect-demo/drive_demo.py` | Incident opened 07:27:08, resolved 07:34:19 (about 7 minutes). Culprit `new_tax_engine` named (95.2% when confirmed, 98.3% for the single-change explanation at the end). Alice's own approval refused (403); Bob's accepted. Restored and read back from Flagsmith. Failure rate about 8% to 9%, then about 1% again. All four checks of `drive_demo.py` pass |
-| Same path, first run (earlier build, ad-hoc driver) | same stack from `flag-bisect-demo/sidecar/compose.yaml` | Same result. The shoppers use a fixed random seed, so this repeats run 2; it is not an independent sample. See the [evidence page](docs/evidence/live-run-2026-11-29/README.md) |
+| **One-command stack on Flagsmith's published image, end to end (final build)** | `docker compose --profile demo up` from the repo root, then `python3 flag-bisect-demo/drive_demo.py` | Incident opened 08:34:00, resolved 08:42:06 (about 8 minutes). Culprit `new_tax_engine` named (95.2% when confirmed, 98.3% for the single-change explanation at the end) in four probes. The failures were **real exceptions in the sample shop**. Alice's own approval was refused (403) **even when she claimed to be bob**; bob's own token was accepted. Restored and read back from Flagsmith. Failure rate about 8% to 9%, then about 1% again. All four checks of `drive_demo.py` pass |
+| The shop, before and after | `curl -X POST localhost:8080/checkout -d '{"identity":"shopper-5"}'` | `HTTP 500` while the flag was on, `HTTP 200` after the fix. A shopper without a gift card: 200 throughout |
 | Outcome checked from Flagsmith's own API | `GET /api/v1/flags/` and the project's segments | `new_tax_engine` off, the other five changes on, 0 canary segments |
-| Self-approval refused | `drive_demo.py` | HTTP 403 `self_approval_forbidden` |
-| Engine and API tests | `cd variantshield && npm ci && npm run check` | 321 tests, 0 failures (strict `tsc`, ESLint, all tests, including the Incident Room browser journey with two people) |
+| Earlier runs (older builds) | same stack, random-number failures | Same result. The shoppers use a fixed random seed, so these repeat the result; they are not independent samples. See the [evidence page](docs/evidence/live-run-2026-11-29/README.md) |
+| Engine, API, shop and browser tests | `cd variantshield && npm ci && npm run check` | **357 tests, 0 failures** (strict `tsc`, ESLint, all tests). Includes the approver identity tests, the sample shop's tests, the cluster-robust Judge tests, and the Incident Room browser journeys |
 | Companion CLI, unit | `cd rollout-guard && pytest && ruff check src tests && mypy` | 15 tests pass; lint and strict types clean |
 | Companion CLI, **live** | `python3 rollout-guard/tests/live_check.py` against the running Flagsmith | 15 of 15 checks pass (after two bugs it found were fixed) |
 
@@ -138,7 +161,10 @@ The evidence (logs, the full incident record, screenshots, image IDs) is in [`do
 3. The `shoppers` container showed `unhealthy`, because it inherited a health check meant for another container.
 4. The old "use your own Flagsmith" command left out two required secrets, so the container exited at once. `variantshield/.env.example` was documented but missing.
 5. **rollout-guard had never worked on a real Flagsmith.** It crashed reading overrides and got HTTP 500 writing them. Its unit tests passed anyway, because the fake had been written from reading code. Both are fixed, the fake now matches the real server, and the live check passes.
-6. Smaller things: a broken `\\` in a Docker command, a wrong test count, an example key with a prefix real keys do not have, three broken links, and a compose file reference that did not exist.
+6. **The failures were a random number, not a real bug.** The demo now has a sample shop with a real regression, so a failure is an exception thrown by code a person can read.
+7. **The shop's first reports broke the demo, and only a real Flagsmith showed it.** Requests served before any flag existed were reported with no flags, which the API rightly rejects, and the reporter then retried the rejected batch forever, blocking every later batch. Both are fixed and tested (the first attempt at run 3 failed this way; its log is kept).
+8. **"Two people" was two names.** The approver was whatever name a request carried. With named approvers the server takes the person from the credential, so alice cannot approve her own proposal by claiming to be bob. This is tested through the API and the browser, and checked live by `drive_demo.py`.
+9. Smaller things: a broken `\\` in a Docker command, a wrong test count, an example key with a prefix real keys do not have, three broken links, and a compose file reference that did not exist.
 
 **Not verified:**
 
@@ -151,12 +177,13 @@ The evidence (logs, the full incident record, screenshots, image IDs) is in [`do
 
 ## Limits
 
-- **Names, not identities.** The two gates compare the name sent with each request, under one shared admin token. "Two people" means two different names. Per-person sign-in is not built.
+- **Identity needs per-person tokens.** With `VARIANTSHIELD_APPROVERS` set (the demo does this), the server takes each person from their own credential and ignores any name in the request, so alice cannot approve her own proposal by claiming to be bob. Without it, the older mode applies: one shared admin token and self-declared names. The shared admin token stays a root credential, recorded as `admin`. There is no single sign-on, and tokens are not rotated or expired for you.
 - It handles one culprit, or a pair that only fails together. Three or more interacting changes end as inconclusive.
 - Success and failure rates only. It does not test latency.
 - **Change history comes from polling.** A self-hosted open-source Flagsmith keeps no audit-log history by default (`audit_log_visibility_days` is 0), and refuses webhooks to private addresses. So the Archivist polls the SDK endpoint every 5 seconds and diffs. Its history starts when the sidecar starts.
 - Not faster than one-at-a-time for a single culprit among a handful of changes: the benchmark gives 4.55 probes against 4.50 for a well-ordered one-at-a-time search. It helps with pairs, with "it was not a flag", and with many changes ([`variantshield/docs/guides/BISECT.md`](variantshield/docs/guides/BISECT.md)).
 - Identity overrides in Flagsmith beat segment overrides. Those identities are left out of both groups.
+- A canary is a fixed set of identities. The cluster-robust variance keeps the Judge honest about that, at the price of wider intervals and sometimes longer probes. A paired design (each canary identity against itself before and after) would remove the bias instead. It is not built.
 - Single process, SQLite. With change requests enabled on the environment, Flagsmith answers 409 and Flag Bisect stops.
 
 ## What is new, and what is not
@@ -190,7 +217,7 @@ See [SETUP.md](SETUP.md#3-use-it-with-your-own-flagsmith). In short: build the s
 ## Tests
 
 ```bash
-cd variantshield && npm ci && npm run check      # 321 tests
+cd variantshield && npm ci && npm run check      # 357 tests
 python3 flag-bisect-demo/drive_demo.py           # live check; needs `docker compose --profile demo up`
 cd rollout-guard && pip install -e ".[dev]" && pytest && ruff check src tests && mypy
 ```

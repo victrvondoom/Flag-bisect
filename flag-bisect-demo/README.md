@@ -5,9 +5,9 @@ This folder is what `docker compose --profile demo up` runs from the repository 
 
 | Path | What it is |
 |---|---|
-| `sidecar/compose.yaml` | Postgres, Flagsmith's own published image, a key bootstrap job, the Flag Bisect sidecar (built from `../variantshield`), and, with `--profile demo`, simulated shoppers |
+| `sidecar/compose.yaml` | Postgres, Flagsmith's own published image, a key bootstrap job, the Flag Bisect sidecar (built from `../variantshield`), and, with `--profile demo`, a sample shop with a real bug behind a flag, plus simulated shoppers that call it |
 | `sidecar/flagsmith_keys.py` | Runs once inside Flagsmith's image (`flagsmith shell`). Creates an API key for Flag Bisect and writes the connection settings to a shared volume. It prints the project name and the environment's client-side key, which is not a secret |
-| `drive_demo.py` | Plays the two people (alice and bob), waits for the incident, and checks the result. Exit code 0 only if all four checks pass. This is the integration check: it needs the live stack |
+| `drive_demo.py` | Plays the two people (alice and bob, each with their own token), waits for the incident, and checks the result, including that alice cannot approve her own proposal even by claiming to be bob. Exit code 0 only if all four checks pass. This is the integration check: it needs the live stack. It runs in CI on every push |
 
 Run the integration check while the demo stack is up:
 

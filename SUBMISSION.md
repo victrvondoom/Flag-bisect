@@ -22,12 +22,14 @@ A dashboard and an integration. The dashboard is the **Incident Room**. The inte
 - It creates a `PERCENTAGE_SPLIT` segment, a small canary of users, and reverts subsets of the changes for that canary only, through segment overrides. Flagsmith itself decides who is in the canary on every request.
 - After a person approves, it restores the culprit for everyone, reads it back from Flagsmith, and deletes the canary segment.
 
+The demo also ships a **sample shop** with a real bug behind a flag (its new tax code throws for baskets with a gift card). The shop asks Flagsmith which flags each shopper gets and reports every outcome to Flag Bisect, so the failures come from real code, not a random number. It is also the pattern a developer copies to connect their own app.
+
 **3. How would another developer reuse it?**
 Either run the demo as it is, or point the sidecar at their own Flagsmith:
 
 1. Build the sidecar (`docker build -t flag-bisect-sidecar variantshield`).
-2. Give it the Flagsmith URL, the environment's client-side key and a Master API key, plus four secrets (`variantshield/.env.example` lists them).
-3. Make their servers `POST` each request's outcome and the flags it was served to `/api/bisect/signals`.
+2. Give it the Flagsmith URL, the environment's client-side key and a Master API key, plus four secrets and, optionally, one token per approver (`variantshield/.env.example` lists them).
+3. Make their servers `POST` each request's outcome and the flags it was served to `/api/bisect/signals`. `variantshield/apps/demo-shop/src/main.ts` is a complete, short example.
 
 The exact commands, the first-run walkthrough and a troubleshooting table are in [SETUP.md](SETUP.md). BSD-3-Clause licence.
 
@@ -46,7 +48,7 @@ Teams change several flags at once. When errors climb, they either roll everythi
 
 ## What is new, and what is not
 
-New, and provable from the code and tests: the control group is built on demand inside Flagsmith from a percentage-split segment and segment overrides; pairs of changes and "not a flag" are explicit explanations; the two gates are enforced by the API; every restore is read back and the canary segment is removed.
+New, and provable from the code and tests: the control group is built on demand inside Flagsmith from a percentage-split segment and segment overrides; pairs of changes and "not a flag" are explicit explanations; the two gates are enforced by the API, and with per-person tokens the approver is taken from the credential, not from a name in the request; every restore is read back and the canary segment is removed; and the Judge accounts for failures that depend on who the user is (a cluster-robust variance), which running a real bug showed it had to.
 
 Not new: bisecting as an idea, CUSUM, and the always-valid sequential test (all cited in `variantshield/docs/guides/BISECT.md`).
 It is **not faster** than reverting one flag at a time when there is a single culprit among a handful of changes (4.55 probes against 4.50 in the project's benchmark).
@@ -57,19 +59,21 @@ Evidence, with raw logs and screenshots: [`docs/evidence/live-run-2026-11-29/`](
 
 | Check | Result |
 |---|---|
-| Whole stack from the root `compose.yaml`, Flagsmith's published image, then `python3 flag-bisect-demo/drive_demo.py` | Pass, four checks: resolved; culprit `new_tax_engine`; restored and read back; own approval refused (HTTP 403) |
+| Whole stack from the root `compose.yaml`, Flagsmith's published image, then `python3 flag-bisect-demo/drive_demo.py` | Pass, four checks: resolved; culprit `new_tax_engine`; restored and read back; own approval refused (HTTP 403) even when claiming to be the other person |
+| The sample shop during and after the incident | `HTTP 500` for a gift-card shopper while the flag was on, `HTTP 200` after the fix |
 | Result checked from Flagsmith's own API afterwards | `new_tax_engine` off, the other five changes on, no canary segment left |
-| `cd variantshield && npm ci && npm run check` | 321 tests, 0 failures |
+| `cd variantshield && npm ci && npm run check` | 357 tests, 0 failures |
+| GitHub Actions CI (`.github/workflows/ci.yml`) | Runs the checks above and the whole stack end to end on every push. See the badge in the README for its current state |
 | `cd rollout-guard && pytest && ruff check src tests && mypy` | 15 tests pass; clean |
 | `rollout-guard/tests/live_check.py` against the live Flagsmith | 15 of 15 (after two bugs it found were fixed) |
 
-Running it also found and fixed seven problems (see the evidence page), including one in the demo's traffic generator that stalled an incident.
+Running it found and fixed ten problems (see the evidence page). The most important: with a real bug, the Judge treated requests as independent and called a probe healed that had not reverted the culprit; and rollout-guard, the companion CLI, had never worked on a real Flagsmith.
 
 ## Known limits
 
-- **The shoppers in the demo are simulated.** Flagsmith, the flag changes, the canary and the probes are real. Nothing was run on real production traffic.
-- The two gates compare **names** under one shared admin token. Per-person sign-in is not built.
+- **The load in the demo is simulated.** The failures are real exceptions in the sample shop, but the 1% baseline noise is a simulated gateway timeout and the 15-minute healthy history is injected. Flagsmith, the flag changes, the canary and the probes are real. Nothing was run on real production traffic.
+- Identity is per person only when `VARIANTSHIELD_APPROVERS` is set (the demo does this). There is no single sign-on, and tokens do not rotate or expire for you.
 - It handles one culprit, or a pair that only fails together. Success and failure rates only, not latency.
 - Change history comes from polling, because a self-hosted open-source Flagsmith keeps no audit-log history by default.
 - Not tested: Flagsmith Cloud, Kubernetes, feature versioning (v2), other Flagsmith versions, the optional patch in `flagsmith-changes/`.
-- No CI is configured in this repository.
+- A canary is a fixed set of identities, so identity-clustered failures widen the confidence intervals (a cluster-robust variance), and a small canary can take longer to decide. A paired design (each canary identity against itself before and after) would remove the bias instead. It is not built.
