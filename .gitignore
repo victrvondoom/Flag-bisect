@@ -1,0 +1,9 @@
+.venv/
+snapshots/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+plans/my-*.yaml
+docker-compose.yml
