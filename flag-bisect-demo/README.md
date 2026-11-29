@@ -15,6 +15,16 @@ Run the integration check while the demo stack is up:
 python3 flag-bisect-demo/drive_demo.py
 ```
 
+| `recorder/record.mjs` | Records a **draft demo video** of one real run with captions, driving the Incident Room (as alice, then bob) and Flagsmith's own web UI, then edits it to under three minutes. The long probing wait is sped up and labelled "TIME-LAPSE". There is no voice. See [DEMO_SCRIPT.md](../DEMO_SCRIPT.md) |
+
+Record a draft (the stack must be up and the incident not yet approved; needs `npx playwright install chromium` and `ffmpeg`):
+
+```bash
+docker compose --profile demo up --build -d
+cd variantshield
+FLAGSMITH_ENVIRONMENT_KEY=<the 22-character key> node ../flag-bisect-demo/recorder/record.mjs   # writes demo-out/demo-draft.mp4
+```
+
 The older material for the optional "built into Flagsmith" version (patch, `demo.py`, logs and screenshots) is
 in [`../flagsmith-changes/`](../flagsmith-changes/).
 

@@ -71,7 +71,7 @@ log(`Flagsmith ${FS}: environment "${envInfo.name}" (#${envInfo.id}), project ${
 const ids = new Map<string, number>();
 for (const f of FLAGS) {
   const found = (await fs("GET", `/api/v1/projects/${project}/features/?search=${f.name}&page_size=100`)).results.find((x: any) => x.name === f.name);
-  const id = found ? found.id : (await fs("POST", `/api/v1/projects/${project}/features/`, { name: f.name, default_enabled: f.before.enabled, initial_value: f.before.value ?? "", description: "VariantShield incident demo flag" })).id;
+  const id = found ? found.id : (await fs("POST", `/api/v1/projects/${project}/features/`, { name: f.name, default_enabled: f.before.enabled, initial_value: f.before.value ?? "", description: "Flag Bisect demo flag" })).id;
   ids.set(f.name, id);
   // Reset to `before` and remove leftover overrides from earlier runs.
   const state = await fs("GET", `/api/__future__/environments/${ENV_KEY}/features/${id}/`);

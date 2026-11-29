@@ -6,6 +6,10 @@ The raw run takes about 8 minutes, because the probes need real traffic. Record 
 speed up the waiting** in the edit. Put a small "time-lapse" label on screen whenever you speed up. Never
 present a sped-up part as real time.
 
+## A draft video is generated for you
+
+`flag-bisect-demo/recorder/record.mjs` drives one real run through both UIs (Flag Bisect as alice and then bob, and Flagsmith's own web UI), adds captions, speeds up the probing wait with a "TIME-LAPSE" label, and writes a draft `demo-draft.mp4` under three minutes. It has no voice. Use it as it is, or as a guide for your own recording with your voice. See [`flag-bisect-demo/README.md`](flag-bisect-demo/README.md) for how to run it.
+
 ## Before you record (do this once, off camera)
 
 ```bash

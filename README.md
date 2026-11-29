@@ -206,7 +206,8 @@ See [SETUP.md](SETUP.md#3-use-it-with-your-own-flagsmith). In short: build the s
 | Path | What it is |
 |---|---|
 | `compose.yaml` | The one-command entry point (includes `flag-bisect-demo/sidecar/compose.yaml`) |
-| `flag-bisect-demo/` | The sidecar compose file, the key bootstrap, and `drive_demo.py` (the integration check) |
+| `flag-bisect-demo/` | The sidecar compose file, the key bootstrap, `drive_demo.py` (the integration check), and `recorder/` (records a draft demo video of a real run) |
+| `.github/workflows/ci.yml` | CI: tests, lint, types, compose validation, and the whole stack end to end |
 | `variantshield/` | The engine and dashboard the sidecar is built from. It also holds older, unrelated features (reliability guardrails, contracts, decision ledger, MCP). Those are **not** part of this entry. See its README |
 | `rollout-guard/` | A small companion CLI for staged flag roll-outs with a snapshot to roll back to. Standalone; not part of this entry |
 | `flagsmith-changes/` | An **optional** patch that builds Flag Bisect into Flagsmith's own code. Not applied or run here |
