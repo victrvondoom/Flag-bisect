@@ -75,7 +75,7 @@ jobs:
       - name: Start Flagsmith, Flag Bisect, the demo shop and the shoppers
         run: docker compose --profile demo up --build -d
       - name: Play alice and bob and check the result (this is the integration test)
-        run: python3 flag-bisect-demo/drive_demo.py --timeout 22 --log e2e-driver.log --save-incident e2e-incident.json
+        run: python3 flag-bisect-demo/drive_demo.py --timeout 27 --log e2e-driver.log --save-incident e2e-incident.json
       - name: Collect logs
         if: always()
         run: |

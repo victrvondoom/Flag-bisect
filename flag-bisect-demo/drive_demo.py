@@ -127,6 +127,14 @@ def main() -> int:
         time.sleep(10)
     else:
         say("timed out")
+        if args.save_incident and last_state is not None:
+            try:
+                _, view = call("GET", f"/api/incidents/{incident_id}", "observer")
+                with open(args.save_incident, "w", encoding="utf-8") as handle:
+                    json.dump({"incident": (view or {}).get("incident", {}), "timedOut": True}, handle, indent=1)
+                say(f"saved the unfinished incident to {args.save_incident}")
+            except OSError as error:
+                say(f"could not save the incident: {error}")
         return 1
 
     if args.save_incident:
