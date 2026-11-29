@@ -37,12 +37,16 @@ export interface AppConfig {
   /** Secret configured on the Flagsmith webhook; incoming FLAG_UPDATED calls must carry a valid X-Flagsmith-Signature. */
   flagsmithWebhookSecret: string | null;
   ephemeralSecrets: boolean;
+  /** Names of the secrets generated at start-up (never the operator-supplied ones). */
+  generatedSecrets: string[];
   corsOrigins: string[];
   retentionDays: number;
   demoMode: boolean;
   flagsmith: {
     url: string | null;
     environmentKey: string | null;
+    /** Server-side environment key (ser.…), only used to READ the environment document for Rehearsal. */
+    serverKey: string | null;
     admin: { scheme: "Api-Key" | "Token"; value: string } | null;
   };
   guardrails: GuardrailConfig;
@@ -79,6 +83,7 @@ export function parseApprovers(raw: string | undefined, production: boolean, oth
 export function loadConfig(env: Env = process.env): AppConfig {
   const production = env.NODE_ENV === "production";
   let ephemeral = false;
+  const generated: string[] = [];
   const secret = (name: string): string => {
     const v = env[name];
     if (v) {
@@ -89,6 +94,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     }
     if (production) throw new Error(`${name} is required when NODE_ENV=production`);
     ephemeral = true;
+    generated.push(name);
     return randomBytes(18).toString("base64url");
   };
   const identitySecret = secret("VARIANTSHIELD_IDENTITY_SECRET");
@@ -128,12 +134,14 @@ export function loadConfig(env: Env = process.env): AppConfig {
     maxObservationsPerContract: intEnv("VARIANTSHIELD_MAX_OBSERVATIONS_PER_CONTRACT", 500_000, 1000),
     historyRetentionDays: intEnv("VARIANTSHIELD_HISTORY_RETENTION_DAYS", 365, 1),
     ephemeralSecrets: ephemeral,
+    generatedSecrets: generated,
     corsOrigins: (env.CORS_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     retentionDays: Number(env.RETENTION_DAYS ?? 10),
     demoMode: env.VARIANTSHIELD_DEMO_MODE !== "false",
     flagsmith: {
       url: env.FLAGSMITH_URL ?? null,
       environmentKey: env.FLAGSMITH_ENVIRONMENT_KEY ?? null,
+      serverKey: env.FLAGSMITH_SERVER_KEY ?? null,
       admin: adminKey ? { scheme: "Api-Key", value: adminKey } : adminToken ? { scheme: "Token", value: adminToken } : null,
     },
     guardrails: mergeConfig(overrides),

@@ -5,9 +5,11 @@ import { contractsView } from "./contracts.js";
 import { integrationView } from "./integration.js";
 import { ledgerView } from "./ledger.js";
 import { incidentRoom } from "./bisect.js";
+import { rehearsalView } from "./rehearsal.js";
 
 const ROUTES = [
-  ["#/incidents", "Incident Room", incidentRoom, "Production"],
+  ["#/rehearsal", "Rehearsal", rehearsalView, "Predict"],
+  ["#/incidents", "Incident Room", incidentRoom, "Investigate"],
   ["#/command", "Command Center", commandCenter, "Experiments"], ["#/board", "Trial Board", trialBoard], ["#/bench", "Variant Bench", variantBench],
   ["#/observatory", "Reliability Observatory", observatory], ["#/verdict", "Dual Verdict Room", verdictRoom], ["#/control", "Experiment Control", control], ["#/contracts", "Cross-Surface Contracts", contractsView, "Governance"], ["#/ledger", "Decision Ledger", ledgerView], ["#/integration", "Integration", integrationView, "System"],
 ];

@@ -19,6 +19,7 @@ import { record } from "./ledger.ts";
 import { verifySurfaceKey, type SurfaceBinding } from "./surface-keys.ts";
 import * as metrics from "./metrics.ts";
 import { bisectRoutes } from "./bisect/routes.ts";
+import { rehearsalRoutes } from "./rehearsal-routes.ts";
 import { BisectRuntime } from "./bisect/runtime.ts";
 import { FlagsmithControl } from "./bisect/flagsmith-control.ts";
 
@@ -277,7 +278,7 @@ const routes: Route[] = [
   { method: "POST", pattern: /^\/api\/simulate\/([\w-]+)$/, auth: "admin", handler: ({ ctx, params }) => { if (!ctx.cfg.demoMode) throw new HttpError(403, "demo_disabled", "Simulation is disabled (VARIANTSHIELD_DEMO_MODE=false)"); return runScenario(ctx, params[0]!); } },
 ];
 
-routes.push(...contractRoutes, ...ledgerRoutes, ...bisectRoutes);
+routes.push(...contractRoutes, ...ledgerRoutes, ...bisectRoutes, ...rehearsalRoutes);
 
 function benchRunSnapshot(ctx: Ctx): unknown {
   const run = ctx.db.get("SELECT id, status, fault FROM bench_runs WHERE status IN ('passed','failed') ORDER BY started_at DESC LIMIT 1");

@@ -1,0 +1,41 @@
+# Opt-in: copy to .github/workflows/rehearsal.yml in YOUR repo. Read-only — it never writes to Flagsmith.
+# Expects a proposal file (e.g. flags/proposal.json) in the pull request and two secrets:
+#   FLAGSMITH_URL, FLAGSMITH_SERVER_KEY (server-side environment key; used only to READ the environment document).
+name: Flag rehearsal
+on:
+  pull_request:
+    paths: ["flags/proposal.json"]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: victrvondoom/rollout-guard, path: rollout-guard }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: rollout-guard/variantshield
+      - name: Rehearse the proposed change
+        id: check
+        continue-on-error: true
+        env:
+          FLAGSMITH_URL: ${{ secrets.FLAGSMITH_URL }}
+          FLAGSMITH_SERVER_KEY: ${{ secrets.FLAGSMITH_SERVER_KEY }}
+        run: >
+          node rollout-guard/variantshield/apps/cli/src/main.ts rehearsal check --live
+          --proposal flags/proposal.json --max-blast 15 --strict
+          --out rehearsal.json --markdown rehearsal.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: rehearsal-evidence, path: "rehearsal.json\nrehearsal.md" }
+      - name: Comment once on the PR
+        if: always() && hashFiles('rehearsal.md') != ''
+        uses: marocchino/sticky-pull-request-comment@v2
+        with: { header: rollout-guard-rehearsal, path: rehearsal.md }
+      - name: Block when the gate failed
+        if: steps.check.outcome == 'failure'
+        run: exit 1

@@ -25,10 +25,10 @@ server.listen(cfg.port, cfg.host, () => {
   console.log(`VariantShield API listening on http://${cfg.host}:${cfg.port}`);
   console.log(ctx.flagsmith ? `Flagsmith: ${JSON.stringify(ctx.flagsmith.describe())}` : "Flagsmith: not configured (set FLAGSMITH_URL, FLAGSMITH_ENVIRONMENT_KEY, FLAGSMITH_ADMIN_API_KEY)");
   if (cfg.ephemeralSecrets) {
-    console.log("No VARIANTSHIELD_ADMIN_TOKEN / VARIANTSHIELD_INGEST_KEY set: using ephemeral development secrets (regenerated each start).");
-    console.log(`  admin token: ${cfg.adminToken}`);
-    console.log(`  ingest key:  ${cfg.ingestKey}`);
-    console.log(`  identity issuer key: ${cfg.identityIssuerKey}`);
+    // Print only secrets this process generated: a secret the operator supplied must never reach the logs.
+    console.log(`Using ephemeral development secrets for: ${cfg.generatedSecrets.join(", ")} (regenerated each start).`);
+    const show: Record<string, string> = { VARIANTSHIELD_ADMIN_TOKEN: cfg.adminToken, VARIANTSHIELD_INGEST_KEY: cfg.ingestKey, VARIANTSHIELD_IDENTITY_ISSUER_KEY: cfg.identityIssuerKey };
+    for (const [name, value] of Object.entries(show)) if (cfg.generatedSecrets.includes(name)) console.log(`  ${name}: ${value}`);
     console.log("  Surface keys are derived per surface: run `npm run vs -- contract surface-keys --contract <id>`.");
   }
 });

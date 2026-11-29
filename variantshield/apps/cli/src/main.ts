@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, writeSync } from "node:fs";
 import { verifyChain, type LedgerEntry } from "../../api/src/ledger.ts";
 import { parseArgs } from "node:util";
+import { rehearsalCommand, REHEARSAL_USAGE } from "./rehearsal.ts";
 import { environmentFingerprint, parseContract, parseManifestText, type Contract, type ContractIssue } from "../../../packages/contracts/src/index.ts";
 
 /**
@@ -28,6 +29,7 @@ const USAGE = `Usage:
   variantshield ledger verify [--file <export.json> [--expect-head <hash>]] [--json]
   variantshield ledger export [--out <file.json>]
   variantshield env-fingerprint <flagsmith client-side environment key>
+${REHEARSAL_USAGE}
 
 Environment: VARIANTSHIELD_URL, VARIANTSHIELD_ADMIN_TOKEN
 Exit codes: 0 ok, 1 invalid or violation, 2 usage/connection error, 3 incomplete or no data`;
@@ -145,6 +147,10 @@ async function main(argv: string[]): Promise<void> {
     return;
   }
   if (group === "ledger") return ledgerCommand(sub, rest);
+  if (group === "rehearsal") {
+    const code = await rehearsalCommand(sub, rest, { say, fail: (c, m) => fail(c, m) });
+    process.exit(code);
+  }
   if (group !== "contract" || !sub || !["validate", "register", "check", "report", "surface-keys"].includes(sub)) return fail(2, USAGE);
   let values: Record<string, string | boolean | undefined>;
   try {

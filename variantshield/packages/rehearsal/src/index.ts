@@ -1,0 +1,13 @@
+export * from "./types.ts";
+export { compileEnvironment, evaluateIdentity, ENGINE_VERSION } from "./engine.ts";
+export type { FlagDecision, IdentityEvaluation, PopulationIdentity, WinningSource, CompiledEnvironment } from "./engine.ts";
+export { generatePopulation, DEFAULT_SAMPLE_SIZE, BOUNDARY_VALUES } from "./population.ts";
+export { parseProposal, applyProposal, describeOp, ProposalError } from "./proposal.ts";
+export type { Proposal, ProposalOp } from "./proposal.ts";
+export { rehearse, gate, hashJson, pinFeatureStateIds } from "./rehearse.ts";
+export type { RehearsalReport, ChangedIdentity, FlagChange, CauseKind, GateResult, PointRecord } from "./rehearse.ts";
+export { auditTargeting } from "./audit.ts";
+export type { AuditFinding } from "./audit.ts";
+export { demoEnvironment, demoProposals } from "./fixtures/demo.ts";
+export { diffAtlas } from "./atlas.ts";
+export type { AtlasDiff, ComboRow, PairRow, FlagState } from "./atlas.ts";

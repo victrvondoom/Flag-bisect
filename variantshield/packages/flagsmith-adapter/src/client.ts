@@ -284,6 +284,19 @@ export class FlagsmithClient {
     return { changeType: String(raw?.change_type ?? "UNKNOWN"), changes };
   }
 
+  /**
+   * The full environment document (segments, rules, overrides) used for local evaluation — read-only.
+   * Flagsmith only serves it to a SERVER-side environment key (`ser.…`); a client key gets 401/403.
+   */
+  async getEnvironmentDocument(serverKey: string): Promise<Record<string, unknown>> {
+    if (!serverKey) throw new FlagsmithError("config", "A server-side environment key is required to read the environment document");
+    const raw = await this.request("GET", `${this.base}/api/v1/environment-document/`, { "X-Environment-Key": serverKey });
+    if (!raw || typeof raw !== "object" || !Array.isArray((raw as { feature_states?: unknown }).feature_states) || typeof (raw as { project?: unknown }).project !== "object") {
+      throw new FlagsmithError("contract", "Unexpected Flagsmith response: environment document has no feature_states/project");
+    }
+    return raw as Record<string, unknown>;
+  }
+
   /** Environment defaults for every flag (SDK `/api/v1/flags/`, environment key only), keyed by feature name. */
   async getEnvironmentFlags(): Promise<Record<string, { id: number; enabled: boolean; value: string | number | boolean | null }>> {
     const raw = await this.request("GET", `${this.base}/api/v1/flags/`, { "X-Environment-Key": this.cfg.environmentKey });
