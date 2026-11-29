@@ -44,7 +44,7 @@ docker compose -f flag-bisect-demo/sidecar/compose.yaml --profile demo up --buil
 1. Wait about two minutes after the shoppers start. The Sentinel needs two full minutes of bad traffic before it opens an incident.
 2. Open http://localhost:8787. Sign in with Alice's personal token `flag-bisect-demo-alice-token` (a local demo value from `compose.yaml`; there is no name field, because the server knows who you are from the token). You land on the **Incident Room**.
 3. You see the failure rate jump (about 1% to about 9%), six suspects, and an incident waiting for approval.
-4. **Gate 1, the envelope.** Type `BISECT <id>` (the id is shown), give a reason, approve. Nothing in Flagsmith is touched before this.
+4. **Gate 1, the envelope.** Set the canary size to **10%**, type `BISECT <id>` (the id is shown), give a reason, approve. Nothing in Flagsmith is touched before this. The form starts at 5%, which works but decides more slowly: a smaller canary holds fewer distinct shoppers, so the intervals are wider and each probe can take minutes longer.
 5. Watch the probes. Each probe reverts a subset of the six changes for a small canary of shoppers only. Everyone else keeps today's flags.
 6. The culprit is named, then confirmed by a probe that reverts only that flag.
 7. **Gate 2, the fix.** Alice proposes restoring the culprit. Open a second, private browser window and sign in with Bob's token `flag-bisect-demo-bob-token`. Bob approves with `REMEDIATE <id>`. Alice's own token is refused, even if a request claims Bob's name.
