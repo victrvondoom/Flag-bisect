@@ -63,7 +63,7 @@ Evidence, with raw logs and screenshots: [`docs/evidence/live-run-2026-11-29/`](
 | The sample shop during and after the incident | `HTTP 500` for a gift-card shopper while the flag was on, `HTTP 200` after the fix |
 | Result checked from Flagsmith's own API afterwards | `new_tax_engine` off, the other five changes on, no canary segment left |
 | `cd variantshield && npm ci && npm run check` | 357 tests, 0 failures |
-| GitHub Actions CI (`.github/workflows/ci.yml`) | Runs the checks above and the whole stack end to end on every push. See the badge in the README for its current state |
+| GitHub Actions CI on GitHub's runners (commit `422183c`) | 5 of 5 jobs passed, including the whole stack end to end with Flagsmith's published image (14.5 min). [Run 46244167913](https://github.com/victrvondoom/rollout-guard/actions/runs/46244167913) |
 | `cd rollout-guard && pytest && ruff check src tests && mypy` | 15 tests pass; clean |
 | `rollout-guard/tests/live_check.py` against the live Flagsmith | 15 of 15 (after two bugs it found were fixed) |
 
@@ -75,5 +75,5 @@ Running it found and fixed ten problems (see the evidence page). The most import
 - Identity is per person only when `VARIANTSHIELD_APPROVERS` is set (the demo does this). There is no single sign-on, and tokens do not rotate or expire for you.
 - It handles one culprit, or a pair that only fails together. Success and failure rates only, not latency.
 - Change history comes from polling, because a self-hosted open-source Flagsmith keeps no audit-log history by default.
-- Not tested: Flagsmith Cloud, Kubernetes, feature versioning (v2), other Flagsmith versions, the optional patch in `flagsmith-changes/`.
+- Not tested: Flagsmith Cloud, Kubernetes, feature versioning (v2), Flagsmith versions other than 2.295.2, the optional patch in `flagsmith-changes/`.
 - A canary is a fixed set of identities, so identity-clustered failures widen the confidence intervals (a cluster-robust variance), and a small canary can take longer to decide. A paired design (each canary identity against itself before and after) would remove the bias instead. It is not built.

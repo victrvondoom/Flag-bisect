@@ -150,6 +150,8 @@ The evidence (logs, the full incident record, screenshots, image IDs) is in [`do
 | The shop, before and after | `curl -X POST localhost:8080/checkout -d '{"identity":"shopper-5"}'` | `HTTP 500` while the flag was on, `HTTP 200` after the fix. A shopper without a gift card: 200 throughout |
 | Outcome checked from Flagsmith's own API | `GET /api/v1/flags/` and the project's segments | `new_tax_engine` off, the other five changes on, 0 canary segments |
 | Earlier runs (older builds) | same stack, random-number failures | Same result. The shoppers use a fixed random seed, so these repeat the result; they are not independent samples. See the [evidence page](docs/evidence/live-run-2026-11-29/README.md) |
+| **GitHub Actions CI, on GitHub's own runners** (commit `422183c`, PR #8) | `.github/workflows/ci.yml` | **5 of 5 jobs passed**: the engine, dashboard and shop tests (2.0 min); rollout-guard on Python 3.11 and 3.13; compose validation; and **the whole stack end to end** with Flagsmith's published image and `drive_demo.py` (14.5 min). [Run 46244167913](https://github.com/victrvondoom/rollout-guard/actions/runs/46244167913) |
+| Flagsmith's own web UI | A headless browser, signed in to the demo Flagsmith (version 2.295.2) | Its Features page shows `new_tax_engine` off and the other five on after the run. Screenshot: [`flagsmith-ui-features-after-run3.png`](docs/evidence/live-run-2026-11-29/flagsmith-ui-features-after-run3.png) |
 | Engine, API, shop and browser tests | `cd variantshield && npm ci && npm run check` | **357 tests, 0 failures** (strict `tsc`, ESLint, all tests). Includes the approver identity tests, the sample shop's tests, the cluster-robust Judge tests, and the Incident Room browser journeys |
 | Companion CLI, unit | `cd rollout-guard && pytest && ruff check src tests && mypy` | 15 tests pass; lint and strict types clean |
 | Companion CLI, **live** | `python3 rollout-guard/tests/live_check.py` against the running Flagsmith | 15 of 15 checks pass (after two bugs it found were fixed) |
@@ -170,10 +172,8 @@ The evidence (logs, the full incident record, screenshots, image IDs) is in [`do
 
 - Anything on real production traffic. The shoppers are simulated. They are the only simulated part: Flagsmith, the flag changes, the canary and the probes are real.
 - Kubernetes, Flagsmith Cloud, feature versioning (v2), and other Flagsmith versions. The runs used the image `flagsmith/flagsmith:latest` as it was on 29 Nov 2026 (image created 2026-11-23; its ID is in [`images.txt`](docs/evidence/live-run-2026-11-29/images.txt)).
-- Flagsmith's own web UI. I checked Flagsmith through its API.
 - The optional patch to Flagsmith's own code in [`flagsmith-changes/`](flagsmith-changes/). It was not applied or run.
-- Continuous integration. This repository has no CI configuration, so run the tests yourself.
-- The build of the sidecar image in the sandbox needed a proxy workaround for `npm ci`. On a normal network the repository's own `Dockerfile` is used as it is.
+- My sandbox needed a proxy workaround to build the sidecar image (details in the evidence page). GitHub's runners built it from the repository's own `Dockerfile` with no workaround, so that is not a gap for you.
 
 ## Limits
 

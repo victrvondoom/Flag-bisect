@@ -136,7 +136,7 @@ Total in the incident's series: 39,176 requests, 2,422 failures.
 [`run2/incident-room-resolved.png`](run2/incident-room-resolved.png) (desktop), [`run2/incident-room-resolved-phone.png`](run2/incident-room-resolved-phone.png) (390 px wide),
 [`run2/incident-room-probing.png`](run2/incident-room-probing.png), [`run2/incident-room-identified.png`](run2/incident-room-identified.png).
 Taken by a headless Chromium, signed in as a read-only `observer`, while the driver acted as alice and bob.
-I did not open Flagsmith's own web UI. I checked Flagsmith through its API.
+Flagsmith's own web UI (version 2.295.2, from its footer) was also viewed in a headless browser after run 3: [`flagsmith-ui-features-after-run3.png`](flagsmith-ui-features-after-run3.png) shows `new_tax_engine` off, the other five on, and "Segment overrides 0".
 
 ## Run 1: first build
 
