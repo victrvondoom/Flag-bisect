@@ -25,6 +25,9 @@ class StateRef:
     path: str
     enabled: bool
     segment_id: int | None = None
+    # A live Flagsmith (checked 29 Nov 2026) answers HTTP 500 to a PATCH of a segment override that
+    # does not repeat its environment id. The environment default needs only `enabled`.
+    environment_id: int | None = None
 
     @property
     def label(self) -> str:
@@ -92,15 +95,42 @@ class FlagsmithClient:
             enabled=bool(state["enabled"]),
         )
 
+    def _all_pages(self, path: str, params: dict[str, Any], action: str) -> list[dict[str, Any]]:
+        """Read every page of a list endpoint. Flagsmith pages its results."""
+        rows: list[dict[str, Any]] = []
+        query: dict[str, Any] | None = params
+        while query is not None:
+            payload = self._check(self._http.get(path, params=query), action)
+            rows.extend(_results(payload))
+            next_link = payload.get("next") if isinstance(payload, dict) else None
+            # Reuse only the query string of the `next` link, not its host: the host Flagsmith
+            # puts there (its configured domain) may not be reachable from where this tool runs.
+            query = dict(httpx.URL(next_link).params) if next_link else None
+        return rows
+
     def get_segment_overrides(self, environment_id: int, feature_id: int) -> dict[int, StateRef]:
-        response = self._http.get(
-            "/features/featurestates/",
-            params={"environment": environment_id, "feature": feature_id},
-        )
+        """Read the segment overrides of one feature, keyed by segment id.
+
+        Checked against a live Flagsmith on 29 Nov 2026: this endpoint returns the environment
+        default (its `feature_segment` is null) together with the overrides. An override's
+        `feature_segment` is the id of a *feature-segment* link, not the segment, so a second call
+        maps each link to its segment.
+        """
+        query = {"environment": environment_id, "feature": feature_id}
+        states = [
+            state
+            for state in self._all_pages(
+                "/features/featurestates/", query, "Reading segment overrides"
+            )
+            if state.get("feature_segment") is not None
+        ]
+        if not states:
+            return {}
+        links = self._all_pages("/features/feature-segments/", query, "Reading segment links")
+        segment_of = {link["id"]: _nested_id(link.get("segment")) for link in links}
         overrides: dict[int, StateRef] = {}
-        for state in _results(self._check(response, "Reading segment overrides")):
-            feature_segment = state.get("feature_segment")
-            segment_id = _nested_id(feature_segment and feature_segment.get("segment"))
+        for state in states:
+            segment_id = segment_of.get(_nested_id(state["feature_segment"]))
             if segment_id is None:
                 continue
             overrides[segment_id] = StateRef(
@@ -108,9 +138,13 @@ class FlagsmithClient:
                 path=f"/features/featurestates/{state['id']}/",
                 enabled=bool(state["enabled"]),
                 segment_id=segment_id,
+                environment_id=environment_id,
             )
         return overrides
 
     def set_enabled(self, ref: StateRef, enabled: bool) -> None:
-        response = self._http.patch(ref.path, json={"enabled": enabled})
+        body: dict[str, Any] = {"enabled": enabled}
+        if ref.environment_id is not None:
+            body["environment"] = ref.environment_id
+        response = self._http.patch(ref.path, json=body)
         self._check(response, f"Setting {ref.label} to {enabled}")

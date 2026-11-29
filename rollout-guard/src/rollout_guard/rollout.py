@@ -116,6 +116,8 @@ def restore(client: FlagsmithClient, snapshot: dict[str, Any]) -> list[str]:
             path=state["path"],
             enabled=state["enabled"],
             segment_id=state["segment_id"],
+            # Segment overrides must repeat their environment id when written (see StateRef).
+            environment_id=snapshot["environment_id"] if state["segment_id"] is not None else None,
         )
         client.set_enabled(ref, ref.enabled)
         lines.append(f"restored {ref.label} to {ref.enabled}")
