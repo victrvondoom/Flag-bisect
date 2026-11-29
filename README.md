@@ -4,6 +4,14 @@ rollout-guard changes one feature flag in steps. It saves the flag's current sta
 
 It works with a self-hosted Flagsmith server and uses only the public REST API.
 
+## Built for
+
+This project was built for **Toggle Wars: The Flagsmith Experimentation Hackathon** (online, 26–29 November 2026).
+
+- **Track:** 03, Build on Open Source Flagsmith.
+- **What it adds:** a safe way to roll a flag out in steps on a self-hosted Flagsmith, with a saved starting state and an automatic rollback.
+- **Flagsmith parts used:** environment feature states, segment overrides, and the Master API key.
+
 ## Why it exists
 
 Flagsmith can turn a flag on for a segment with one click. A safer release does this in stages:
