@@ -1,0 +1,18 @@
+Flagsmith http://localhost:8000: environment #1 in project 1
+PASS  setup: default off and both segment overrides off
+PASS  1. dry run exits 0 and says nothing will be written
+PASS  1. dry run lists all three steps
+PASS  1. dry run changed nothing in Flagsmith
+PASS  1. dry run wrote no snapshot
+PASS  2. apply exits 0
+PASS  2. Flagsmith now has default on and both overrides on
+PASS  2. exactly one snapshot was saved
+PASS  2. steps ran in order staff, beta, everyone
+PASS  3. rollback without --apply changes nothing
+PASS  3. rollback --apply exits 0
+PASS  3. Flagsmith is back to the starting state
+PASS  4. a segment with no override exits non-zero with a clear message
+PASS  4. nothing was written
+PASS  5. a step that changes nothing is rejected
+
+15 of 15 checks passed

@@ -1,0 +1,762 @@
+{
+ "incident": {
+  "id": 1,
+  "source": "real",
+  "state": "RESOLVED",
+  "simulated": false,
+  "scenario": null,
+  "openedAt": 1795937220128,
+  "onsetAt": 1795937100000,
+  "clock": 1795937669371,
+  "baselineRate": 0.010160098522167487,
+  "regressionRate": 0.09127637288642824,
+  "suspects": [
+   {
+    "id": "fs:1",
+    "feature": "address_autocomplete",
+    "before": {
+     "enabled": false,
+     "value": null
+    },
+    "after": {
+     "enabled": true,
+     "value": null
+    },
+    "changedAt": 1795937098279,
+    "changedBy": "observed by flag watcher",
+    "blastRadius": 1,
+    "notes": [
+     "1 change(s) recorded (poll)"
+    ],
+    "prior": 0.13268577131186904,
+    "involvement": 0.0035745124225711506,
+    "explanation": {
+     "id": "fs:1",
+     "weight": 0.9498661807607716,
+     "factors": {
+      "recency": 0.9498661807607716,
+      "blastRadius": 1,
+      "afterOnset": false
+     }
+    },
+    "inEnvelope": true,
+    "reverted": false
+   },
+   {
+    "id": "fs:2",
+    "feature": "promo_banner",
+    "before": {
+     "enabled": true,
+     "value": "diwali"
+    },
+    "after": {
+     "enabled": true,
+     "value": "black_friday"
+    },
+    "changedAt": 1795937103283,
+    "changedBy": "observed by flag watcher",
+    "blastRadius": 1,
+    "notes": [
+     "1 change(s) recorded (poll)"
+    ],
+    "prior": 0.13324022621326245,
+    "involvement": 0.0037357010396681773,
+    "explanation": {
+     "id": "fs:2",
+     "weight": 0.9538353927899406,
+     "factors": {
+      "recency": 0.9538353927899406,
+      "blastRadius": 1,
+      "afterOnset": false
+     }
+    },
+    "inEnvelope": true,
+    "reverted": false
+   },
+   {
+    "id": "fs:3",
+    "feature": "search_reranker",
+    "before": {
+     "enabled": true,
+     "value": "bm25"
+    },
+    "after": {
+     "enabled": true,
+     "value": "hybrid_v2"
+    },
+    "changedAt": 1795937103283,
+    "changedBy": "observed by flag watcher",
+    "blastRadius": 1,
+    "notes": [
+     "1 change(s) recorded (poll)"
+    ],
+    "prior": 0.13324022621326245,
+    "involvement": 0.003582252396431629,
+    "explanation": {
+     "id": "fs:3",
+     "weight": 0.9538353927899406,
+     "factors": {
+      "recency": 0.9538353927899406,
+      "blastRadius": 1,
+      "afterOnset": false
+     }
+    },
+    "inEnvelope": true,
+    "reverted": false
+   },
+   {
+    "id": "fs:4",
+    "feature": "fast_checkout",
+    "before": {
+     "enabled": false,
+     "value": null
+    },
+    "after": {
+     "enabled": true,
+     "value": null
+    },
+    "changedAt": 1795937103283,
+    "changedBy": "observed by flag watcher",
+    "blastRadius": 1,
+    "notes": [
+     "1 change(s) recorded (poll)"
+    ],
+    "prior": 0.13324022621326245,
+    "involvement": 0.003582252396431629,
+    "explanation": {
+     "id": "fs:4",
+     "weight": 0.9538353927899406,
+     "factors": {
+      "recency": 0.9538353927899406,
+      "blastRadius": 1,
+      "afterOnset": false
+     }
+    },
+    "inEnvelope": true,
+    "reverted": false
+   },
+   {
+    "id": "fs:5",
+    "feature": "new_tax_engine",
+    "before": {
+     "enabled": false,
+     "value": null
+    },
+    "after": {
+     "enabled": true,
+     "value": null
+    },
+    "changedAt": 1795937108285,
+    "changedBy": "observed by flag watcher",
+    "blastRadius": 1,
+    "notes": [
+     "1 change(s) recorded (poll)"
+    ],
+    "prior": 0.13379677502417195,
+    "involvement": 0.9981904745617867,
+    "explanation": {
+     "id": "fs:5",
+     "weight": 0.9578195946240845,
+     "factors": {
+      "recency": 0.9578195946240845,
+      "blastRadius": 1,
+      "afterOnset": false
+     }
+    },
+    "inEnvelope": true,
+    "reverted": false
+   },
+   {
+    "id": "fs:6",
+    "feature": "dark_mode_default",
+    "before": {
+     "enabled": false,
+     "value": null
+    },
+    "after": {
+     "enabled": true,
+     "value": null
+    },
+    "changedAt": 1795937108285,
+    "changedBy": "observed by flag watcher",
+    "blastRadius": 1,
+    "notes": [
+     "1 change(s) recorded (poll)"
+    ],
+    "prior": 0.13379677502417195,
+    "involvement": 0.00374377537763791,
+    "explanation": {
+     "id": "fs:6",
+     "weight": 0.9578195946240845,
+     "factors": {
+      "recency": 0.9578195946240845,
+      "blastRadius": 1,
+      "afterOnset": false
+     }
+    },
+    "inEnvelope": true,
+    "reverted": false
+   }
+  ],
+  "hypotheses": [
+   {
+    "key": "fs:5",
+    "label": "new_tax_engine",
+    "kind": "single",
+    "p": 0.9827063151883516
+   },
+   {
+    "key": "fs:5+fs:6",
+    "label": "new_tax_engine + dark_mode_default",
+    "kind": "pair",
+    "p": 0.0031032907392132074
+   },
+   {
+    "key": "fs:2+fs:5",
+    "label": "promo_banner + new_tax_engine",
+    "kind": "pair",
+    "p": 0.003096829699378254
+   },
+   {
+    "key": "fs:3+fs:5",
+    "label": "search_reranker + new_tax_engine",
+    "kind": "pair",
+    "p": 0.003096829699378254
+   },
+   {
+    "key": "fs:4+fs:5",
+    "label": "fast_checkout + new_tax_engine",
+    "kind": "pair",
+    "p": 0.003096829699378254
+   },
+   {
+    "key": "fs:1+fs:5",
+    "label": "address_autocomplete + new_tax_engine",
+    "kind": "pair",
+    "p": 0.0030903795360869737
+   },
+   {
+    "key": "fs:3+fs:6",
+    "label": "search_reranker + dark_mode_default",
+    "kind": "pair",
+    "p": 0.0001629910368093818
+   },
+   {
+    "key": "fs:4+fs:6",
+    "label": "fast_checkout + dark_mode_default",
+    "kind": "pair",
+    "p": 0.0001629910368093818
+   }
+  ],
+  "noneP": 8.566576264793561e-05,
+  "envelope": {
+   "suspects": [
+    "fs:1",
+    "fs:2",
+    "fs:3",
+    "fs:4",
+    "fs:5",
+    "fs:6"
+   ],
+   "canaryPercent": 10,
+   "maxRounds": 12,
+   "maxRevert": 6,
+   "maxMinutes": 45
+  },
+  "envelopeApproval": {
+   "actor": "alice",
+   "at": 1795937228546,
+   "seq": 2,
+   "reason": "Demo: approve a 10% canary"
+  },
+  "canary": null,
+  "rounds": 4,
+  "activeProbe": null,
+  "lastJudgement": {
+   "canaryRate": 0.013245033112582781,
+   "mainRate": 0.10999281092739037,
+   "baselineRate": 0.010160098522167487,
+   "theta": 0.09674777781480759,
+   "delta": 0.09983271240522289,
+   "threshold": 20,
+   "recovered": 0.9690989604900898,
+   "pBelowMid": 0.9953175533423079,
+   "ciLow": 0.05650792620084819,
+   "ciHigh": 0.136987629428767,
+   "evidence": 701727094694.4438,
+   "verdict": "healed",
+   "reason": "reverting removes 97% of the regression: canary 1.32% vs main 11.00% (evidence 7.0e+11 of 20.0; gap 9.67 pp \u00b1 4.02 pp)"
+  },
+  "conclusion": {
+   "status": "identified",
+   "key": "fs:5",
+   "confidence": 0.9517078045121494,
+   "ids": [
+    "fs:5"
+   ]
+  },
+  "confirmed": true,
+  "remediation": {
+   "draftedAt": 1795937519041,
+   "restore": [
+    {
+     "feature": "new_tax_engine",
+     "to": {
+      "enabled": false,
+      "value": null
+     }
+    }
+   ],
+   "proposedBy": "alice",
+   "proposedSeq": 8,
+   "approvedBy": "bob",
+   "result": {
+    "restored": [
+     {
+      "feature": "new_tax_engine",
+      "before": {
+       "enabled": false,
+       "value": null
+      },
+      "readBack": {
+       "enabled": false,
+       "value": null
+      },
+      "verified": true
+     }
+    ]
+   }
+  },
+  "waitingOn": null,
+  "confirmations": {
+   "envelope": "BISECT 1",
+   "remediation": "REMEDIATE 1"
+  },
+  "series": [
+   {
+    "start": 1795936260000,
+    "n": 400,
+    "failures": 5
+   },
+   {
+    "start": 1795936320000,
+    "n": 400,
+    "failures": 3
+   },
+   {
+    "start": 1795936380000,
+    "n": 400,
+    "failures": 6
+   },
+   {
+    "start": 1795936440000,
+    "n": 400,
+    "failures": 1
+   },
+   {
+    "start": 1795936500000,
+    "n": 400,
+    "failures": 4
+   },
+   {
+    "start": 1795936560000,
+    "n": 400,
+    "failures": 6
+   },
+   {
+    "start": 1795936620000,
+    "n": 400,
+    "failures": 3
+   },
+   {
+    "start": 1795936680000,
+    "n": 400,
+    "failures": 6
+   },
+   {
+    "start": 1795936740000,
+    "n": 400,
+    "failures": 2
+   },
+   {
+    "start": 1795936800000,
+    "n": 400,
+    "failures": 3
+   },
+   {
+    "start": 1795936860000,
+    "n": 400,
+    "failures": 11
+   },
+   {
+    "start": 1795936920000,
+    "n": 400,
+    "failures": 4
+   },
+   {
+    "start": 1795936980000,
+    "n": 400,
+    "failures": 4
+   },
+   {
+    "start": 1795937040000,
+    "n": 377,
+    "failures": 2
+   },
+   {
+    "start": 1795937100000,
+    "n": 3152,
+    "failures": 298
+   },
+   {
+    "start": 1795937160000,
+    "n": 3604,
+    "failures": 319
+   },
+   {
+    "start": 1795937220000,
+    "n": 3591,
+    "failures": 294
+   },
+   {
+    "start": 1795937280000,
+    "n": 3596,
+    "failures": 282
+   },
+   {
+    "start": 1795937340000,
+    "n": 3594,
+    "failures": 303
+   },
+   {
+    "start": 1795937400000,
+    "n": 3594,
+    "failures": 354
+   },
+   {
+    "start": 1795937460000,
+    "n": 3599,
+    "failures": 327
+   },
+   {
+    "start": 1795937520000,
+    "n": 3579,
+    "failures": 130
+   },
+   {
+    "start": 1795937580000,
+    "n": 3602,
+    "failures": 32
+   },
+   {
+    "start": 1795937640000,
+    "n": 1688,
+    "failures": 23
+   }
+  ],
+  "probes": [
+   {
+    "id": 1,
+    "round": 1,
+    "revert": [
+     "fs:2",
+     "fs:5",
+     "fs:6"
+    ],
+    "startedAt": 1795937228633,
+    "endedAt": 1795937285949,
+    "verdict": "healed",
+    "judgement": {
+     "canaryRate": 0,
+     "mainRate": 0.09646079111727966,
+     "baselineRate": 0.010160098522167487,
+     "theta": 0.09646079111727966,
+     "delta": 0.08630069259511218,
+     "threshold": 20,
+     "recovered": 1.1177290496361894,
+     "pBelowMid": 0.9997445267564626,
+     "ciLow": 0.07078253397472949,
+     "ciHigh": 0.12213904825982984,
+     "evidence": 1.2192873825847264e+32,
+     "verdict": "healed",
+     "reason": "reverting removes 112% of the regression: canary 0.00% vs main 9.65% (evidence 1.2e+32 of 20.0; gap 9.65 pp \u00b1 2.57 pp)"
+    }
+   },
+   {
+    "id": 2,
+    "round": 2,
+    "revert": [
+     "fs:1",
+     "fs:3",
+     "fs:4",
+     "fs:5"
+    ],
+    "startedAt": 1795937286951,
+    "endedAt": 1795937342759,
+    "verdict": "healed",
+    "judgement": {
+     "canaryRate": 0.013157894736842105,
+     "mainRate": 0.09422936449963477,
+     "baselineRate": 0.010160098522167487,
+     "theta": 0.08107146976279267,
+     "delta": 0.08406926597746729,
+     "threshold": 20,
+     "recovered": 0.9643413537656186,
+     "pBelowMid": 0.9877475707274017,
+     "ciLow": 0.04246487760606664,
+     "ciHigh": 0.1196780619195187,
+     "evidence": 413212970.9033654,
+     "verdict": "healed",
+     "reason": "reverting removes 96% of the regression: canary 1.32% vs main 9.42% (evidence 4.1e+8 of 20.0; gap 8.11 pp \u00b1 3.86 pp)"
+    }
+   },
+   {
+    "id": 3,
+    "round": 3,
+    "revert": [
+     "fs:1",
+     "fs:2",
+     "fs:3",
+     "fs:4",
+     "fs:6"
+    ],
+    "startedAt": 1795937344281,
+    "endedAt": 1795937459603,
+    "verdict": "not_healed",
+    "judgement": {
+     "canaryRate": 0.0962671905697446,
+     "mainRate": 0.09516483516483516,
+     "baselineRate": 0.010160098522167487,
+     "theta": -0.0011023554049094386,
+     "delta": 0.08500473664266768,
+     "threshold": 20,
+     "recovered": -0.012968164462921436,
+     "pBelowMid": 2.38736493982738e-05,
+     "ciLow": -0.044478049228582235,
+     "ciHigh": 0.04227333841876336,
+     "evidence": 0.16050279878800888,
+     "verdict": "not_healed",
+     "reason": "reverting removes less than 50% of the regression: canary 9.63% vs main 9.52% (evidence 0.2 of 20.0; gap -0.11 pp \u00b1 4.34 pp)"
+    }
+   },
+   {
+    "id": 4,
+    "round": 4,
+    "revert": [
+     "fs:5"
+    ],
+    "startedAt": 1795937461598,
+    "endedAt": 1795937518474,
+    "verdict": "healed",
+    "judgement": {
+     "canaryRate": 0.013245033112582781,
+     "mainRate": 0.10999281092739037,
+     "baselineRate": 0.010160098522167487,
+     "theta": 0.09674777781480759,
+     "delta": 0.09983271240522289,
+     "threshold": 20,
+     "recovered": 0.9690989604900898,
+     "pBelowMid": 0.9953175533423079,
+     "ciLow": 0.05650792620084819,
+     "ciHigh": 0.136987629428767,
+     "evidence": 701727094694.4438,
+     "verdict": "healed",
+     "reason": "reverting removes 97% of the regression: canary 1.32% vs main 11.00% (evidence 7.0e+11 of 20.0; gap 9.67 pp \u00b1 4.02 pp)"
+    }
+   }
+  ],
+  "messages": [
+   {
+    "id": 1,
+    "ts": 1795937220137,
+    "agent": "sentinel",
+    "kind": "opened",
+    "text": "Failure rate rose from 1.02% to 9.13%. Onset estimated at 07:25:00 (CUSUM alarm at 07:25:00)."
+   },
+   {
+    "id": 2,
+    "ts": 1795937221971,
+    "agent": "archivist",
+    "kind": "suspects",
+    "text": "Found 6 flag change(s) in the 2 hours before the onset and since: address_autocomplete, promo_banner, search_reranker, fast_checkout, new_tax_engine, dark_mode_default."
+   },
+   {
+    "id": 3,
+    "ts": 1795937221983,
+    "agent": "profiler",
+    "kind": "priors",
+    "text": "Prior odds favour new_tax_engine (13%), dark_mode_default (13%), promo_banner (13%); 0 change(s) came after the onset and weigh little. Pairs that only break together carry 12% and \"none of these\" 8%."
+   },
+   {
+    "id": 4,
+    "ts": 1795937221984,
+    "agent": "guardian",
+    "kind": "envelope",
+    "text": "Proposed envelope: revert any of 6 change(s), for 5% of traffic only, at most 12 rounds and 45 minutes. Nothing changes in Flagsmith until a person approves."
+   },
+   {
+    "id": 5,
+    "ts": 1795937228546,
+    "agent": "human",
+    "kind": "approved",
+    "text": "alice approved the envelope (ledger #2): \"Demo: approve a 10% canary\"."
+   },
+   {
+    "id": 6,
+    "ts": 1795937228971,
+    "agent": "prober",
+    "kind": "canary",
+    "text": "Canary ready: Flagsmith segment \"vs-canary-1\" (#1, 10% of identities by percentage split)."
+   },
+   {
+    "id": 7,
+    "ts": 1795937230439,
+    "agent": "prober",
+    "kind": "probe",
+    "text": "Round 1: reverting promo_banner, new_tax_engine, dark_mode_default for the 10% canary only (expected gain 0.71 bits; 50% of the odds would heal)."
+   },
+   {
+    "id": 8,
+    "ts": 1795937286938,
+    "agent": "judge",
+    "kind": "verdict",
+    "text": "Round 1: HEALED. reverting removes 112% of the regression: canary 0.00% vs main 9.65% (evidence 1.2e+32 of 20.0; gap 9.65 pp \u00b1 2.57 pp)."
+   },
+   {
+    "id": 9,
+    "ts": 1795937288343,
+    "agent": "prober",
+    "kind": "probe",
+    "text": "Round 2: reverting address_autocomplete, search_reranker, fast_checkout, new_tax_engine for the 10% canary only (expected gain 0.71 bits; 47% of the odds would heal)."
+   },
+   {
+    "id": 10,
+    "ts": 1795937344140,
+    "agent": "judge",
+    "kind": "verdict",
+    "text": "Round 2: HEALED. reverting removes 96% of the regression: canary 1.32% vs main 9.42% (evidence 4.1e+8 of 20.0; gap 8.11 pp \u00b1 3.86 pp)."
+   },
+   {
+    "id": 11,
+    "ts": 1795937345960,
+    "agent": "prober",
+    "kind": "probe",
+    "text": "Round 3: reverting address_autocomplete, promo_banner, search_reranker, fast_checkout, dark_mode_default for the 10% canary only (expected gain 0.71 bits; 48% of the odds would heal)."
+   },
+   {
+    "id": 12,
+    "ts": 1795937461357,
+    "agent": "judge",
+    "kind": "verdict",
+    "text": "Round 3: NOT HEALED. reverting removes less than 50% of the regression: canary 9.63% vs main 9.52% (evidence 0.2 of 20.0; gap -0.11 pp \u00b1 4.34 pp)."
+   },
+   {
+    "id": 13,
+    "ts": 1795937461361,
+    "agent": "judge",
+    "kind": "candidate",
+    "text": "new_tax_engine explains the regression with 95.2% probability. Confirming before anyone acts on it."
+   },
+   {
+    "id": 14,
+    "ts": 1795937461875,
+    "agent": "prober",
+    "kind": "confirm",
+    "text": "Round 4 (confirmation): reverting exactly new_tax_engine for the canary. If it heals, that is the culprit."
+   },
+   {
+    "id": 15,
+    "ts": 1795937518765,
+    "agent": "judge",
+    "kind": "verdict",
+    "text": "Round 4: HEALED. reverting removes 97% of the regression: canary 1.32% vs main 11.00% (evidence 7.0e+11 of 20.0; gap 9.67 pp \u00b1 4.02 pp)."
+   },
+   {
+    "id": 16,
+    "ts": 1795937519041,
+    "agent": "scribe",
+    "kind": "draft",
+    "text": "Confirmed: new_tax_engine. Draft remediation: restore new_tax_engine to off for everyone. One person proposes it, a different person approves it."
+   },
+   {
+    "id": 17,
+    "ts": 1795937528648,
+    "agent": "human",
+    "kind": "proposed",
+    "text": "alice proposed the remediation (ledger #8). It needs a different person to approve."
+   },
+   {
+    "id": 18,
+    "ts": 1795937539316,
+    "agent": "prober",
+    "kind": "remediated",
+    "text": "Restored new_tax_engine to off for everyone; read back from Flagsmith and verified."
+   },
+   {
+    "id": 19,
+    "ts": 1795937659849,
+    "agent": "sentinel",
+    "kind": "recovered",
+    "text": "Failure rate is back to 3.70% over the last 3 minutes (baseline 1.02%)."
+   },
+   {
+    "id": 20,
+    "ts": 1795937659851,
+    "agent": "scribe",
+    "kind": "state",
+    "text": "REMEDIATED \u2192 RESOLVED: the regression is gone"
+   }
+  ],
+  "agents": [
+   {
+    "id": "sentinel",
+    "name": "Sentinel",
+    "role": "Watches the failure rate and dates the onset of a regression (Bernoulli CUSUM).",
+    "status": "done",
+    "last": "Failure rate is back to 3.70% over the last 3 minutes (baseline 1.02%)."
+   },
+   {
+    "id": "archivist",
+    "name": "Archivist",
+    "role": "Collects every flag change in the window before the onset from Flagsmith.",
+    "status": "done",
+    "last": "Found 6 flag change(s) in the 2 hours before the onset and since: address_autocomplete, promo_banner, search_reranker, fast_checkout, new_tax_engine, dark_mode_default."
+   },
+   {
+    "id": "profiler",
+    "name": "Profiler",
+    "role": "Turns evidence (recency, blast radius, timing) into prior odds for each change.",
+    "status": "done",
+    "last": "Prior odds favour new_tax_engine (13%), dark_mode_default (13%), promo_banner (13%); 0 change(s) came after the onset and weigh little. Pairs that only break together carry 12% and \"none of these\" 8%."
+   },
+   {
+    "id": "guardian",
+    "name": "Guardian",
+    "role": "Proposes and holds the approved envelope; vetoes probes outside it and aborts on harm.",
+    "status": "done",
+    "last": "Proposed envelope: revert any of 6 change(s), for 5% of traffic only, at most 12 rounds and 45 minutes. Nothing changes in Flagsmith until a person approves."
+   },
+   {
+    "id": "prober",
+    "name": "Prober",
+    "role": "Chooses which changes to revert for the canary next (Bayesian bisection) and applies it.",
+    "status": "idle",
+    "last": "Restored new_tax_engine to off for everyone; read back from Flagsmith and verified."
+   },
+   {
+    "id": "judge",
+    "name": "Judge",
+    "role": "Decides each probe with an always-valid sequential test (mSPRT) and updates the odds.",
+    "status": "done",
+    "last": "Round 4: HEALED. reverting removes 97% of the regression: canary 1.32% vs main 11.00% (evidence 7.0e+11 of 20.0; gap 9.67 pp \u00b1 4.02 pp)."
+   },
+   {
+    "id": "scribe",
+    "name": "Scribe",
+    "role": "Records every step in the decision ledger and drafts the remediation for people to approve.",
+    "status": "working",
+    "last": "REMEDIATED \u2192 RESOLVED: the regression is gone"
+   }
+  ]
+ }
+}

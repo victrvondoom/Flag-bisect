@@ -1,0 +1,38 @@
+shoppers-1  | 07:24:38  Flagsmith http://flagsmith:8000: environment "Production" (#1), project 1, v2 versioning false
+shoppers-1  | 07:24:56  Flags ready: address_autocomplete#1, promo_banner#2, search_reranker#3, fast_checkout#4, new_tax_engine#5, dark_mode_default#6. Hidden culprit: new_tax_engine.
+shoppers-1  | 07:24:56  Sent 15 minutes of healthy history (6,000 requests, 1% baseline failures).
+shoppers-1  | 07:24:57  Changed address_autocomplete: {"enabled":false,"value":null} -> {"enabled":true,"value":null}
+shoppers-1  | 07:24:58  Changed promo_banner: {"enabled":true,"value":"diwali"} -> {"enabled":true,"value":"black_friday"}
+shoppers-1  | 07:25:00  Changed search_reranker: {"enabled":true,"value":"bm25"} -> {"enabled":true,"value":"hybrid_v2"}
+shoppers-1  | 07:25:02  Changed fast_checkout: {"enabled":false,"value":null} -> {"enabled":true,"value":null}
+shoppers-1  | 07:25:03  Changed new_tax_engine: {"enabled":false,"value":null} -> {"enabled":true,"value":null}
+shoppers-1  | 07:25:05  Changed dark_mode_default: {"enabled":false,"value":null} -> {"enabled":true,"value":null}
+shoppers-1  | 07:25:12  traffic: 303 requests, 6.93% failed; no incident yet
+shoppers-1  | 07:25:17  traffic: 600 requests, 7.50% failed; no incident yet
+shoppers-1  | 07:25:22  traffic: 886 requests, 8.35% failed; no incident yet
+shoppers-1  | 07:25:27  traffic: 1184 requests, 9.04% failed; no incident yet
+shoppers-1  | 07:25:32  traffic: 1487 requests, 9.08% failed; no incident yet
+shoppers-1  | 07:25:37  traffic: 1786 requests, 9.18% failed; no incident yet
+shoppers-1  | 07:25:42  traffic: 2087 requests, 9.39% failed; no incident yet
+shoppers-1  | 07:25:47  traffic: 2388 requests, 9.30% failed; no incident yet
+shoppers-1  | 07:25:52  traffic: 2688 requests, 9.60% failed; no incident yet
+shoppers-1  | 07:25:57  traffic: 2988 requests, 9.30% failed; no incident yet
+shoppers-1  | 07:26:02  traffic: 3288 requests, 9.40% failed; no incident yet
+shoppers-1  | 07:26:07  traffic: 3591 requests, 9.30% failed; no incident yet
+shoppers-1  | 07:26:12  traffic: 3888 requests, 9.18% failed; no incident yet
+shoppers-1  | 07:26:17  traffic: 4189 requests, 9.24% failed; no incident yet
+shoppers-1  | 07:26:22  traffic: 4489 requests, 9.18% failed; no incident yet
+shoppers-1  | 07:26:27  traffic: 4790 requests, 9.16% failed; no incident yet
+shoppers-1  | 07:26:32  traffic: 5090 requests, 9.12% failed; no incident yet
+shoppers-1  | 07:26:37  traffic: 5389 requests, 9.11% failed; no incident yet
+shoppers-1  | 07:26:42  traffic: 5691 requests, 9.14% failed; no incident yet
+shoppers-1  | 07:26:47  traffic: 5990 requests, 9.17% failed; no incident yet
+shoppers-1  | 07:26:52  traffic: 6292 requests, 9.17% failed; no incident yet
+shoppers-1  | 07:26:57  traffic: 6591 requests, 9.13% failed; no incident yet
+shoppers-1  | 07:27:02  incident #1: AWAITING_APPROVAL, rounds 0
+shoppers-1  | 07:27:12  incident #1: PROBING, rounds 1
+shoppers-1  | 07:31:02  incident #1: CONFIRMING (fs:5, 95.2%), rounds 4
+shoppers-1  | 07:32:02  incident #1: IDENTIFIED (fs:5, 95.2%), rounds 4
+shoppers-1  | 07:32:12  incident #1: REMEDIATION_PROPOSED (fs:5, 95.2%), rounds 4
+shoppers-1  | 07:32:22  incident #1: REMEDIATED (fs:5, 95.2%), rounds 4
+shoppers-1  | 07:34:22  incident #1: RESOLVED (fs:5, 95.2%), rounds 4

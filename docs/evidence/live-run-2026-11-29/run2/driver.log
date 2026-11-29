@@ -1,0 +1,31 @@
+07:24:38 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:24:48 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:24:58 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:25:08 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:25:18 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:25:28 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:25:38 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:25:48 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:25:58 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:26:08 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:26:18 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:26:28 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:26:38 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:26:48 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:26:58 no incident yet (the Sentinel needs two full minutes of bad traffic)
+07:27:08 incident #1: AWAITING_APPROVAL
+07:27:08 alice approves the envelope -> HTTP 200
+07:27:18 incident #1: PROBING
+07:31:08 incident #1: CONFIRMING
+07:32:08 incident #1: IDENTIFIED
+07:32:08 alice proposes the fix -> HTTP 200
+07:32:18 incident #1: REMEDIATION_PROPOSED
+07:32:18 alice tries to approve her own proposal -> HTTP 403 self_approval_forbidden
+07:32:19 bob approves the fix -> HTTP 200
+07:32:29 incident #1: REMEDIATED
+07:34:29 incident #1: RESOLVED
+07:34:29 final state RESOLVED; culprit new_tax_engine (98.3%); probes 4; restored and read back: ['new_tax_engine']
+07:34:29 PASS  incident resolved
+07:34:29 PASS  culprit is new_tax_engine
+07:34:29 PASS  culprit restored and read back from Flagsmith
+07:34:29 PASS  own approval refused (403 self_approval_forbidden)

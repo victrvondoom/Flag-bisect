@@ -1,0 +1,51 @@
+shoppers-1  | 07:10:42  Flagsmith http://flagsmith:8000: environment "Production" (#1), project 1, v2 versioning false
+shoppers-1  | 07:10:59  Flags ready: address_autocomplete#1, promo_banner#2, search_reranker#3, fast_checkout#4, new_tax_engine#5, dark_mode_default#6. Hidden culprit: new_tax_engine.
+shoppers-1  | 07:10:59  Sent 15 minutes of healthy history (6,000 requests, 1% baseline failures).
+shoppers-1  | 07:10:59  Changed address_autocomplete: {"enabled":false,"value":null} -> {"enabled":true,"value":null}
+shoppers-1  | 07:11:01  Changed promo_banner: {"enabled":true,"value":"diwali"} -> {"enabled":true,"value":"black_friday"}
+shoppers-1  | 07:11:03  Changed search_reranker: {"enabled":true,"value":"bm25"} -> {"enabled":true,"value":"hybrid_v2"}
+shoppers-1  | 07:11:05  Changed fast_checkout: {"enabled":false,"value":null} -> {"enabled":true,"value":null}
+shoppers-1  | 07:11:06  Changed new_tax_engine: {"enabled":false,"value":null} -> {"enabled":true,"value":null}
+shoppers-1  | 07:11:08  Changed dark_mode_default: {"enabled":false,"value":null} -> {"enabled":true,"value":null}
+shoppers-1  | 07:11:15  traffic: 284 requests, 8.45% failed; no incident yet
+shoppers-1  | 07:11:20  traffic: 580 requests, 8.10% failed; no incident yet
+shoppers-1  | 07:11:25  traffic: 882 requests, 8.28% failed; no incident yet
+shoppers-1  | 07:11:30  traffic: 1182 requests, 7.87% failed; no incident yet
+shoppers-1  | 07:11:35  traffic: 1482 requests, 8.30% failed; no incident yet
+shoppers-1  | 07:11:40  traffic: 1782 requests, 8.64% failed; no incident yet
+shoppers-1  | 07:11:45  traffic: 2082 requests, 8.69% failed; no incident yet
+shoppers-1  | 07:11:50  traffic: 2386 requests, 8.51% failed; no incident yet
+shoppers-1  | 07:11:55  traffic: 2678 requests, 8.63% failed; no incident yet
+shoppers-1  | 07:12:00  traffic: 2982 requests, 8.58% failed; no incident yet
+shoppers-1  | 07:12:05  traffic: 3280 requests, 8.93% failed; no incident yet
+shoppers-1  | 07:12:10  traffic: 3582 requests, 8.85% failed; no incident yet
+shoppers-1  | 07:12:15  traffic: 3881 requests, 8.81% failed; no incident yet
+shoppers-1  | 07:12:20  traffic: 4182 requests, 8.92% failed; no incident yet
+shoppers-1  | 07:12:25  traffic: 4483 requests, 8.92% failed; no incident yet
+shoppers-1  | 07:12:30  traffic: 4782 requests, 8.91% failed; no incident yet
+shoppers-1  | 07:12:35  traffic: 5081 requests, 8.92% failed; no incident yet
+shoppers-1  | 07:12:40  traffic: 5380 requests, 8.75% failed; no incident yet
+shoppers-1  | 07:12:45  traffic: 5681 requests, 8.85% failed; no incident yet
+shoppers-1  | 07:12:50  traffic: 5982 requests, 8.83% failed; no incident yet
+shoppers-1  | 07:12:55  traffic: 6282 requests, 8.74% failed; no incident yet
+shoppers-1  | 07:13:00  traffic: 6583 requests, 8.80% failed; no incident yet
+shoppers-1  | 07:13:05  incident #1: AWAITING_APPROVAL, rounds 0
+shoppers-1  | 07:13:10  incident #1: PROBING, rounds 1
+shoppers-1  | node:internal/deps/undici/undici:15456
+shoppers-1  |       Error.captureStackTrace(err);
+shoppers-1  |             ^
+shoppers-1  | 
+shoppers-1  | TypeError: fetch failed
+shoppers-1  |     at node:internal/deps/undici/undici:15456:13
+shoppers-1  |     at async fs (file:///app/scripts/storefront.ts:42:15)
+shoppers-1  |     at async served (file:///app/scripts/storefront.ts:88:13)
+shoppers-1  |     at async worker (file:///app/scripts/storefront.ts:121:19) {
+shoppers-1  |   [cause]: Error: read ECONNRESET
+shoppers-1  |       at TCP.onStreamRead (node:internal/stream_base_commons:216:20) {
+shoppers-1  |     errno: -104,
+shoppers-1  |     code: 'ECONNRESET',
+shoppers-1  |     syscall: 'read'
+shoppers-1  |   }
+shoppers-1  | }
+shoppers-1  | 
+shoppers-1  | Node.js v22.23.5

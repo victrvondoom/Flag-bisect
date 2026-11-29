@@ -1,0 +1,6 @@
+SERVICE          STATUS
+flag-bisect      Up 10 minutes (healthy)
+flagsmith        Up 11 minutes (healthy)
+flagsmith-keys   Exited (0) 10 minutes ago
+postgres         Up 11 minutes (healthy)
+shoppers         Up 10 minutes

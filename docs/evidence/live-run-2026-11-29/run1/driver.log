@@ -1,0 +1,17 @@
+06:58:13 no incident yet
+06:58:23 no incident yet
+06:58:33 no incident yet
+06:58:43 no incident yet
+06:58:53 no incident yet
+06:59:03 incident #1 state=AWAITING_APPROVAL
+06:59:03 alice approves envelope: 200
+06:59:13 incident #1 state=PROBING
+07:02:53 incident #1 state=CONFIRMING
+07:03:53 incident #1 state=IDENTIFIED
+07:03:53 alice proposes remediation: 200
+07:04:03 incident #1 state=REMEDIATION_PROPOSED
+07:04:03 alice tries to approve her own proposal -> HTTP 403 {"error": {"code": "self_approval_forbidden", "message": "The remediation changes Flagsmith for everyone, so it needs a 
+07:04:03 bob approves remediation: 200
+07:04:13 incident #1 state=REMEDIATED
+07:06:14 incident #1 state=RESOLVED
+07:06:14 final state RESOLVED
