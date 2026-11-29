@@ -1,4 +1,4 @@
-# Rollout Guard
+# Flag-bisect
 
 [![CI](https://github.com/victrvondoom/rollout-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/victrvondoom/rollout-guard/actions/workflows/ci.yml)
 
