@@ -17,6 +17,13 @@ export interface AppConfig {
   identityTokenPrevious: string[];
   /** Optional read-only credential: may call GET routes (including /metrics) but nothing that changes state or reveals keys. */
   viewerToken: string | null;
+  /**
+   * Named approvers. Each has their own credential, and the server takes the actor from the credential, never from the
+   * caller-supplied `x-variantshield-actor` header. Empty means the older mode: one shared admin token and self-declared names.
+   */
+  approvers: { name: string; token: string }[];
+  /** `bisect` shows only the Flag Bisect screens. `full` shows every VariantShield screen. */
+  product: "bisect" | "full";
   /** Trust the last X-Forwarded-For hop as the client address (only behind a proxy you control). */
   trustProxy: boolean;
   /** Hard cap on stored observations per contract; ingest returns 429 beyond it. */
@@ -44,6 +51,31 @@ export interface AppConfig {
 
 type Env = Record<string, string | undefined>;
 
+const APPROVER_NAME = /^[\w .@-]{1,64}$/;
+const RESERVED_ACTORS = new Set(["admin", "viewer", "observer"]);
+
+/**
+ * Parses `VARIANTSHIELD_APPROVERS="alice:token,bob:token"`. A name must not be reserved or repeat, and a token must not repeat
+ * or equal the admin or viewer token (two people sharing a credential would be one identity). Errors never print a token.
+ */
+export function parseApprovers(raw: string | undefined, production: boolean, otherTokens: (string | undefined)[]): { name: string; token: string }[] {
+  if (!raw || raw.trim() === "") return [];
+  const approvers: { name: string; token: string }[] = [];
+  for (const entry of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+    const colon = entry.indexOf(":");
+    const name = colon < 0 ? "" : entry.slice(0, colon).trim(), token = colon < 0 ? "" : entry.slice(colon + 1).trim();
+    if (!name || !token) throw new Error('VARIANTSHIELD_APPROVERS entries must look like "name:token"');
+    if (!APPROVER_NAME.test(name)) throw new Error(`VARIANTSHIELD_APPROVERS: "${name}" is not a valid name (letters, digits, space, . @ _ -, at most 64)`);
+    if (RESERVED_ACTORS.has(name.toLowerCase())) throw new Error(`VARIANTSHIELD_APPROVERS: "${name}" is a reserved name`);
+    if (token.length < 16) throw new Error(`VARIANTSHIELD_APPROVERS: the token for "${name}" must be at least 16 characters`);
+    if (production && (token.length < 24 || new Set(token).size < 10)) throw new Error(`VARIANTSHIELD_APPROVERS: the token for "${name}" is too weak for production: use at least 24 characters from a random generator`);
+    if (approvers.some((a) => a.name.toLowerCase() === name.toLowerCase())) throw new Error(`VARIANTSHIELD_APPROVERS: "${name}" appears twice`);
+    if (approvers.some((a) => a.token === token) || otherTokens.some((t) => t !== undefined && t === token)) throw new Error(`VARIANTSHIELD_APPROVERS: the token for "${name}" is already used by another credential; every person needs their own`);
+    approvers.push({ name, token });
+  }
+  return approvers;
+}
+
 export function loadConfig(env: Env = process.env): AppConfig {
   const production = env.NODE_ENV === "production";
   let ephemeral = false;
@@ -64,6 +96,8 @@ export function loadConfig(env: Env = process.env): AppConfig {
   if (tokenSecretEnv !== undefined && tokenSecretEnv.length < 16) throw new Error("VARIANTSHIELD_IDENTITY_TOKEN_SECRET must be at least 16 characters");
   const viewerEnv = env.VARIANTSHIELD_VIEWER_TOKEN;
   if (viewerEnv !== undefined && viewerEnv !== "" && viewerEnv.length < 16) throw new Error("VARIANTSHIELD_VIEWER_TOKEN must be at least 16 characters");
+  const product = env.VARIANTSHIELD_PRODUCT ?? "full";
+  if (product !== "bisect" && product !== "full") throw new Error('VARIANTSHIELD_PRODUCT must be "bisect" or "full"');
   const intEnv = (name: string, dflt: number, min: number): number => {
     const v = env[name] === undefined ? dflt : Number(env[name]);
     if (!Number.isInteger(v) || v < min) throw new Error(`${name} must be an integer >= ${min}`);
@@ -85,6 +119,8 @@ export function loadConfig(env: Env = process.env): AppConfig {
     identityTokenSecret: tokenSecretEnv || createHmac("sha256", identitySecret).update("vs-token-key:v1").digest("base64url"),
     identityTokenPrevious: (env.VARIANTSHIELD_IDENTITY_TOKEN_PREVIOUS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
     viewerToken: viewerEnv ? viewerEnv : null,
+    approvers: parseApprovers(env.VARIANTSHIELD_APPROVERS, production, [env.VARIANTSHIELD_ADMIN_TOKEN, viewerEnv]),
+    product,
     ledgerKeys: [env.VARIANTSHIELD_LEDGER_KEY || createHmac("sha256", identitySecret).update("vs-ledger-key:v1").digest("base64url"), ...(env.VARIANTSHIELD_LEDGER_KEY_PREVIOUS ?? "").split(",").map((x) => x.trim()).filter(Boolean)],
     allowSelfApproval: env.VARIANTSHIELD_ALLOW_SELF_APPROVAL === "true",
     flagsmithWebhookSecret: env.VARIANTSHIELD_FLAGSMITH_WEBHOOK_SECRET || null,
