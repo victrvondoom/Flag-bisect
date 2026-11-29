@@ -1,403 +1,202 @@
-# rollout-guard
+# Flag Bisect
 
-rollout-guard changes one feature flag in steps. It saves the flag's current state first, so you can go back if a step fails or you stop.
+**Six flags changed and checkout broke. Which one did it?**
 
-It works with a self-hosted Flagsmith server and uses only the public REST API.
+Flag Bisect finds the flag change that caused a regression, on your own self-hosted [Flagsmith](https://github.com/Flagsmith/flagsmith), without rolling everything back.
+It reverts a few of the changes for a small canary of users, compares the canary with everyone else, and repeats until one change explains the problem.
+A person approves before anything changes in Flagsmith. A different person approves before the fix reaches everyone.
 
-## Built for
+- **Hackathon:** Toggle Wars, the Flagsmith Experimentation Hackathon. **Track 03: Build on Open Source Flagsmith.**
+- **What it is:** a dashboard (the Incident Room) and a sidecar service that works through Flagsmith's public REST API. Flagsmith itself is not modified.
+- **How Flagsmith is used:** Flagsmith holds the flags, the canary segment and the segment overrides. Flag Bisect reads flags, creates a `PERCENTAGE_SPLIT` segment, writes segment overrides, restores the culprit and reads it back. Flagsmith itself decides who gets which flag during every probe.
+- **Run it (one command):**
 
-This project was built for **Toggle Wars: The Flagsmith Experimentation Hackathon** (online, 26–29 November 2026).
+  ```bash
+  docker compose --profile demo up --build
+  ```
 
-- **Track:** 03, Build on Open Source Flagsmith.
-- **What it adds:** a safe way to roll a flag out in steps on a self-hosted Flagsmith, with a saved starting state and an automatic rollback.
-- **Flagsmith parts used:** environment feature states, segment overrides, and the Master API key.
+  Then open http://localhost:8787. Full steps, screens and troubleshooting: [SETUP.md](SETUP.md).
+- **Verified and not verified:** see [What was verified](#what-was-verified). In short, the one-command stack was run against Flagsmith's published image on 29 Nov 2026, with **simulated shoppers**. It has not been run on real production traffic.
 
-## VariantShield (included)
+![The Incident Room after the fix: the culprit is named, the other five changes stay on](docs/evidence/live-run-2026-11-29/run2/incident-room-resolved.png)
 
-This repository also contains **VariantShield**, in the [`variantshield/`](variantshield/) folder. It adds reliability guardrails to self-hosted Flagsmith experiments. Its own README, licence (BSD-3-Clause) and setup guide are inside that folder.
+## Why
 
+Teams change several flags at once all the time: a release train, a Friday clean-up, an experiment roll-out.
+When errors climb an hour later, the usual choices are poor. Roll all of them back, and you throw away five good changes to undo one bad one.
+Or guess one at a time, and each guess costs a deploy-and-wait cycle while customers keep failing.
 
-## Flag Bisect (included)
-
-[`flag-bisect-demo/`](flag-bisect-demo/) is a sidecar tool that runs beside an unmodified Flagsmith. The changes to Flagsmith's own code are in [`flagsmith-changes/`](flagsmith-changes/), as a patch with instructions.
-
-
-## Why it exists
-
-Flagsmith can turn a flag on for a segment with one click. A safer release does this in stages:
-
-1. Turn it on for staff.
-2. Check the result.
-3. Turn it on for beta users.
-4. Check again.
-5. Turn it on for everyone.
-
-Doing this by hand is slow, and a mistake halfway through is hard to undo. rollout-guard reads a plan file, applies one step at a time, and can restore the starting state.
+When every change already reaches 100% of users there is no control group, so tools that compare a flag's own variants cannot help.
+Flag Bisect builds a control group on demand from what Flagsmith already has: segments, a percentage split and segment overrides.
 
 ## How it works
 
+1. **Sentinel** watches the failure rate per minute and dates the onset.
+2. **Archivist** lists the flag changes made around the onset. It polls Flagsmith's SDK endpoint every 5 seconds and diffs the result (see [Limits](#limits) for why).
+3. **Profiler** gives each change a prior from its timing. It also gives mass to "two changes that only fail together" and to "none of these".
+4. **Guardian** proposes an envelope: which changes may be reverted, how big the canary is, how many rounds and minutes. **Nothing changes in Flagsmith until a person approves it (gate 1).**
+5. **Prober** creates a canary segment (a 10% `PERCENTAGE_SPLIT`) and reverts a chosen subset of the changes for that segment only, through segment overrides. Everyone else keeps today's flags.
+6. **Judge** compares the canary with everyone else, then updates the odds of each explanation. It picks the next subset to learn the most.
+7. Before anyone acts, one more probe reverts **only** the suspected culprit.
+8. **Scribe** drafts the fix. One person proposes it. **A different person must approve (gate 2).** Flag Bisect then restores the flag, reads it back from Flagsmith, and removes the canary segment.
+
+The same state machine in one picture:
+
 ```mermaid
-flowchart TD
-    A[Read plan file] --> B[Read current flag states from Flagsmith]
-    B --> C{Every segment has an override?}
-    C -- No --> X[Stop: nothing is changed]
-    C -- Yes --> D[Work out the changes for each step]
-    D --> E{Apply mode?}
-    E -- No --> F[Print the changes and stop]
-    E -- Yes --> G[Save a snapshot of the starting states]
-    G --> H[Next step]
-    H --> I{Operator confirms?}
-    I -- No --> R[Restore the snapshot]
-    I -- Yes --> J[Send the changes for this step]
-    J --> K{All changes succeeded?}
-    K -- No --> R
-    K -- Yes --> L{More steps?}
-    L -- Yes --> H
-    L -- No --> M[Done]
-    R --> N[Stop with an error]
+stateDiagram-v2
+  [*] --> INVESTIGATING: Sentinel alarm
+  INVESTIGATING --> AWAITING_APPROVAL: suspects and priors ready
+  AWAITING_APPROVAL --> PROBING: person A approves the envelope (gate 1)
+  PROBING --> CONFIRMING: one explanation is 95% or more likely
+  CONFIRMING --> IDENTIFIED: reverting exactly the culprit heals the canary
+  CONFIRMING --> PROBING: it does not
+  IDENTIFIED --> REMEDIATION_PROPOSED: person A proposes
+  REMEDIATION_PROPOSED --> REMEDIATED: person B approves (gate 2), read back verified
+  REMEDIATED --> RESOLVED: failure rate back near baseline
+  PROBING --> NOT_A_FLAG_CHANGE: "none of these" is 95% or more likely
+  PROBING --> INCONCLUSIVE: envelope used up
+  PROBING --> ABORTED: canary harmed, error, or a person stops it
 ```
 
-## Architecture
+### Architecture
 
 ```mermaid
 flowchart LR
-    U[Operator] --> CLI[cli.py<br/>commands: run, rollback]
-    CLI --> ENG[rollout.py<br/>snapshot, steps, restore]
-    CLI --> PLAN[plan.py<br/>reads and checks the YAML plan]
-    ENG --> PLAN
-    ENG --> CL[client.py<br/>HTTP calls]
-    CL -->|REST, Api-Key header| API[Flagsmith API<br/>self-hosted]
-    API --> DB[(Database)]
-    ENG --> SNAP[(snapshots/ folder<br/>JSON files)]
+  subgraph FS["Your Flagsmith (unmodified)"]
+    API["Flagsmith REST API"] --- DB[("Postgres")]
+  end
+  APP["Your servers"] -- "ask which flags each user gets" --> API
+  APP -- "POST /api/bisect/signals<br/>outcome + flags served" --> FB
+  subgraph FB["Flag Bisect sidecar :8787"]
+    SW["Swarm: Sentinel, Archivist, Profiler,<br/>Guardian, Prober, Judge, Scribe"] --- SQL[("SQLite: incidents,<br/>probes, ledger")]
+    UI["Incident Room dashboard"] --- SW
+  end
+  FB -- "read flags · create canary segment ·<br/>PATCH segment overrides · restore + read back" --> API
+  A["Person A"] --> UI
+  B["Person B"] --> UI
 ```
 
-| Part | File | Job |
-| --- | --- | --- |
-| Command line | `src/rollout_guard/cli.py` | Reads commands and the API key. Prints results. |
-| Plan | `src/rollout_guard/plan.py` | Reads the YAML plan and rejects bad values before any call. |
-| Engine | `src/rollout_guard/rollout.py` | Builds the changes, takes snapshots, applies steps, restores. |
-| Client | `src/rollout_guard/client.py` | Makes the HTTP calls to Flagsmith. |
-
-## The maths
-
-Let each touched flag state be $s$. Its value is either on or off:
-
-$$
-s \in \{0, 1\}
-$$
-
-Let $S_0$ be the set of touched states at the start, before any change:
-
-$$
-S_0 = \{ (s_i, v_i) \mid i = 1, \dots, n \}
-$$
-
-Here $v_i$ is the value of state $s_i$ at the start.
-
-A plan has $K$ steps. Step $k$ sets some states to target values $t_k(s)$. The changes in step $k$ are the states whose current value differs from the target:
-
-$$
-\Delta_k = \{\, s \in C_k \mid \mathrm{current}(s) \neq t_k(s) \,\}
-$$
-
-Here $C_k$ is the set of states that step $k$ names. A step with $\Delta_k = \varnothing$ makes no writes.
-
-The number of write calls for a full apply is:
-
-$$
-W = \sum_{k=1}^{K} |\Delta_k|
-$$
-
-A rollback writes once for each state in the snapshot:
-
-$$
-R = |S_0| = n
-$$
-
-**Safety rule.** If any write fails, or the operator stops, the tool restores every snapshot state. After that:
-
-$$
-\forall\, s_i \in S_0 : \quad \mathrm{current}(s_i) = v_i
-$$
-
-In plain words: after a failed or stopped rollout, every touched flag state has the same value it had before the rollout started.
-
-## Setup
-
-### 1. Start Flagsmith
-
-Use the official Docker Compose file. It starts Flagsmith and its database.
-
-```bash
-curl -o docker-compose.yml https://raw.githubusercontent.com/Flagsmith/flagsmith/main/docker-compose.yml
-docker compose -f docker-compose.yml up
-```
-
-Open http://localhost:8000 and create an admin account.
-
-Create these, so the plan has something to change:
-
-- A project.
-- An environment.
-- A feature (a flag).
-- Two segments, for example `staff` and `beta`.
-- An override for each segment on that feature.
-
-### 2. Get the IDs
-
-You need three numbers and two keys:
-
-| Value | Where to find it |
-| --- | --- |
-| `feature_id` | The number in the feature's page address |
-| `environment_id` | The number in the environment's address |
-| `environment_key` | The environment's client-side key, in its settings |
-| `segment_id` | The number in each segment's page address |
-| API key | Account settings, API keys. Copy it when created. |
-
-### 3. Install
-
-Needs Python 3.11 or newer.
-
-```bash
-git clone https://github.com/victrvondoom/rollout-guard.git
-cd rollout-guard
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -e ".[dev]"
-```
-
-### 4. Set the API key
-
-```bash
-export FLAGSMITH_TOKEN=your-api-key
-export FLAGSMITH_API_URL=http://localhost:8000/api/v1
-```
-
-`FLAGSMITH_API_URL` is optional. The value above is the default.
-
-The key is sent only in the request header. The tool never prints it or saves it to a snapshot.
-
-## Run with Docker
-
-This runs the tool and Flagsmith together, with no local Python setup.
-
-You need Docker with Compose v2.
-
-1. Get the Flagsmith compose file into this folder:
-
-   ```bash
-   curl -o docker-compose.yml https://raw.githubusercontent.com/Flagsmith/flagsmith/main/docker-compose.yml
-   ```
-
-2. Start Flagsmith and wait until it answers at http://localhost:8000:
-
-   ```bash
-   docker compose -f docker-compose.yml up -d
-   docker compose -f docker-compose.yml ps
-   ```
-
-   Open http://localhost:8000 and create the admin account, project, environment, feature, two segments and their overrides.
-
-3. Create a Master API key in the dashboard. Export it for this shell only:
-
-   ```bash
-   export FLAGSMITH_TOKEN=your-master-api-key
-   ```
-
-4. Copy the plan template and fill in your numbers:
-
-   ```bash
-   mkdir -p plans snapshots
-   cp plans/plan.example.yaml plans/my-plan.yaml
-   ```
-
-5. Build and run the tool, with a dry run first:
-
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml build rollout-guard
-   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml \
-     run --rm rollout-guard run /app/plans/my-plan.yaml
-   ```
-
-6. Apply the plan with the same command plus `--apply`. To roll back, run:
-
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.rollout-guard.yml \\
-     run --rm rollout-guard rollback /app/snapshots/<file>.json --apply
-   ```
-
-   Replace `<file>.json` with the newest file in your `snapshots/` folder.
-
-**How the containers connect.** The tool container joins the same Docker network as Flagsmith. It reaches the API at `http://flagsmith:8000/api/v1`. Snapshots and plans are kept on your machine through the `snapshots/` and `plans/` folders.
-
-## Troubleshooting
-
-| Symptom | Likely cause | What to check |
-| --- | --- | --- |
-| `could not reach Flagsmith` | Flagsmith is not up yet | `docker compose ps` shows `healthy` |
-| `Set FLAGSMITH_TOKEN` | The key is not set in this shell | `echo $FLAGSMITH_TOKEN` is not empty |
-| HTTP 401 or 403 | Key is wrong, or it is an environment key | Use a Master API key, not an environment key |
-| `No segment override exists` | An override is missing | Create the override for that segment in the dashboard |
-| HTTP 404 | A plan id is wrong | Check `feature_id`, `environment_id` and `segment_id` |
-
-## Usage
-
-Copy the example plan and fill in your IDs:
-
-```bash
-cp examples/plan.yaml my-plan.yaml
-```
-
-Show the changes without writing anything:
-
-```bash
-rollout-guard run my-plan.yaml
-```
-
-Apply the plan, confirming each step:
-
-```bash
-rollout-guard run my-plan.yaml --apply
-```
-
-To use a different Flagsmith address, add `--api-url` after the command name, or set `FLAGSMITH_API_URL`:
-
-```bash
-rollout-guard run my-plan.yaml --api-url http://localhost:8000/api/v1
-```
-
-Apply the plan without asking, for example in a script:
-
-```bash
-rollout-guard run my-plan.yaml --apply --yes
-```
-
-Restore the most recent snapshot:
-
-```bash
-rollout-guard rollback "$(ls -t snapshots/*.json | head -1)" --apply
-```
-
-Without `--apply`, `rollback` only prints what it would restore.
-
-## Plan file
-
-```yaml
-feature_id: 12
-environment_id: 3
-environment_key: "ser.xxxxxxxxxxxxxxxx"
-steps:
-  - name: staff
-    segments:
-      - segment_id: 5
-        enabled: true
-  - name: everyone
-    environment_default: true
-```
-
-| Field | Meaning |
-| --- | --- |
-| `feature_id` | The flag to change |
-| `environment_id` | The environment that holds the flag |
-| `environment_key` | The environment's client-side key, used to read the default state |
-| `name` | A label for the step, shown in messages. Required for every step. |
-| `steps` | The steps, applied in order |
-| `segments` | Segment overrides to set in this step |
-| `environment_default` | Set the flag's default (`true` or `false`) in this step |
-
-Each step must change something. A step needs `environment_default`, or at least one segment.
-
-## Flagsmith endpoints used
+### One bisect run
 
 ```mermaid
 sequenceDiagram
-    participant O as Operator
-    participant T as rollout-guard
-    participant F as Flagsmith API
-    O->>T: run plan --apply
-    T->>F: GET environment feature states
-    F-->>T: default state
-    T->>F: GET feature-segment overrides
-    F-->>T: override states
-    T->>T: write snapshot file
-    loop each step
-        T->>O: ask to confirm
-        O-->>T: yes
-        T->>F: PATCH state enabled value
-        F-->>T: 200 OK
-    end
-    Note over T,F: On any failure, PATCH every snapshot state back
+  autonumber
+  participant App as Your servers
+  participant FB as Flag Bisect
+  participant FS as Flagsmith
+  participant A as Person A
+  participant B as Person B
+  App->>FB: outcomes + flags served (continuously)
+  FB->>FS: poll flags every 5 s, diff
+  Note over FB: Sentinel dates the onset, Archivist lists the changes
+  FB->>A: envelope proposed (gate 1)
+  A->>FB: approve BISECT id
+  FB->>FS: create canary segment (10% split)
+  loop each probe until one explanation is 95% likely
+    FB->>FS: override segment: revert a subset for the canary only
+    App->>FS: which flags does this user get?
+    FS-->>App: canary users get the reverted flags, others do not
+    App->>FB: outcomes + flags served
+    Note over FB: Judge compares canary with everyone else
+  end
+  FB->>FS: confirmation probe: revert only the culprit
+  A->>FB: propose restoring the culprit
+  B->>FB: approve REMEDIATE id (gate 2)
+  FB->>FS: restore the culprit for everyone
+  FB->>FS: read it back, delete the canary segment
 ```
 
-| Purpose | Request |
-| --- | --- |
-| Read the default state | `GET /api/v1/environments/{environment_key}/featurestates/?feature={feature_id}` |
-| Read the overrides | `GET /api/v1/features/featurestates/?environment={environment_id}&feature={feature_id}` |
-| Change one state | `PATCH` the state's own path, with body `{"enabled": true}` or `{"enabled": false}` |
+### The two formulas that matter
 
-The tool changes only the `enabled` field. It does not change flag values or variants.
+A probe that reverts the set $R$ heals the canary under "change $i$ is the culprit" exactly when $i \in R$. Under "the pair $i, j$ only fails together" it heals when $i \in R$ or $j \in R$. It never heals under "none of these". After each probe, Flag Bisect updates the odds with Bayes' rule and a 5% allowance for a wrong verdict:
+
+$$
+P(H \mid \text{outcome}) \;\propto\; P(H)\,\cdot\,P(\text{outcome} \mid H, R)
+$$
+
+The next set $R$ is the one expected to teach the most (highest expected information gain). A probe needs about $1/\Delta^2$ times more traffic as the regression size $\Delta$ shrinks, so small regressions on low traffic take longer, or end as inconclusive.
+
+## What was verified
+
+All of this was run on **29 November 2026**, from this repository's `main`, on a Linux sandbox with Docker 29.9.3.
+The evidence (logs, the full incident record, screenshots, image IDs) is in [`docs/evidence/live-run-2026-11-29/`](docs/evidence/live-run-2026-11-29/).
+
+| What | Command | Result |
+|---|---|---|
+| **One-command stack on Flagsmith's published image, end to end** | `docker compose --profile demo up` from the repo root, then `python3 flag-bisect-demo/drive_demo.py` | Incident opened 07:27:08, resolved 07:34:19 (about 7 minutes). Culprit `new_tax_engine` named (95.2% when confirmed, 98.3% for the single-change explanation at the end). Alice's own approval refused (403); Bob's accepted. Restored and read back from Flagsmith. Failure rate about 8% to 9%, then about 1% again. All four checks of `drive_demo.py` pass |
+| Same path, first run (earlier build, ad-hoc driver) | same stack from `flag-bisect-demo/sidecar/compose.yaml` | Same result. The shoppers use a fixed random seed, so this repeats run 2; it is not an independent sample. See the [evidence page](docs/evidence/live-run-2026-11-29/README.md) |
+| Outcome checked from Flagsmith's own API | `GET /api/v1/flags/` and the project's segments | `new_tax_engine` off, the other five changes on, 0 canary segments |
+| Self-approval refused | `drive_demo.py` | HTTP 403 `self_approval_forbidden` |
+| Engine and API tests | `cd variantshield && npm ci && npm run check` | 321 tests, 0 failures (strict `tsc`, ESLint, all tests, including the Incident Room browser journey with two people) |
+| Companion CLI, unit | `cd rollout-guard && pytest && ruff check src tests && mypy` | 15 tests pass; lint and strict types clean |
+| Companion CLI, **live** | `python3 rollout-guard/tests/live_check.py` against the running Flagsmith | 15 of 15 checks pass (after two bugs it found were fixed) |
+
+**Found by running and auditing, and fixed in this repository:**
+
+1. The Incident Room printed the word "null" when demo mode was off.
+2. The demo's shoppers crashed on a single `ECONNRESET` from Flagsmith. That stopped all traffic and stalled the incident (the first attempt at run 2 failed this way; its log is kept). Reads now retry and a failed request is skipped.
+3. The `shoppers` container showed `unhealthy`, because it inherited a health check meant for another container.
+4. The old "use your own Flagsmith" command left out two required secrets, so the container exited at once. `variantshield/.env.example` was documented but missing.
+5. **rollout-guard had never worked on a real Flagsmith.** It crashed reading overrides and got HTTP 500 writing them. Its unit tests passed anyway, because the fake had been written from reading code. Both are fixed, the fake now matches the real server, and the live check passes.
+6. Smaller things: a broken `\\` in a Docker command, a wrong test count, an example key with a prefix real keys do not have, three broken links, and a compose file reference that did not exist.
+
+**Not verified:**
+
+- Anything on real production traffic. The shoppers are simulated. They are the only simulated part: Flagsmith, the flag changes, the canary and the probes are real.
+- Kubernetes, Flagsmith Cloud, feature versioning (v2), and other Flagsmith versions. The runs used the image `flagsmith/flagsmith:latest` as it was on 29 Nov 2026 (image created 2026-11-23; its ID is in [`images.txt`](docs/evidence/live-run-2026-11-29/images.txt)).
+- Flagsmith's own web UI. I checked Flagsmith through its API.
+- The optional patch to Flagsmith's own code in [`flagsmith-changes/`](flagsmith-changes/). It was not applied or run.
+- Continuous integration. This repository has no CI configuration, so run the tests yourself.
+- The build of the sidecar image in the sandbox needed a proxy workaround for `npm ci`. On a normal network the repository's own `Dockerfile` is used as it is.
+
+## Limits
+
+- **Names, not identities.** The two gates compare the name sent with each request, under one shared admin token. "Two people" means two different names. Per-person sign-in is not built.
+- It handles one culprit, or a pair that only fails together. Three or more interacting changes end as inconclusive.
+- Success and failure rates only. It does not test latency.
+- **Change history comes from polling.** A self-hosted open-source Flagsmith keeps no audit-log history by default (`audit_log_visibility_days` is 0), and refuses webhooks to private addresses. So the Archivist polls the SDK endpoint every 5 seconds and diffs. Its history starts when the sidecar starts.
+- Not faster than one-at-a-time for a single culprit among a handful of changes: the benchmark gives 4.55 probes against 4.50 for a well-ordered one-at-a-time search. It helps with pairs, with "it was not a flag", and with many changes ([`variantshield/docs/guides/BISECT.md`](variantshield/docs/guides/BISECT.md)).
+- Identity overrides in Flagsmith beat segment overrides. Those identities are left out of both groups.
+- Single process, SQLite. With change requests enabled on the environment, Flagsmith answers 409 and Flag Bisect stops.
+
+## What is new, and what is not
+
+Not new: the idea of bisecting (noisy bisection and flake-aware culprit finding are published work, cited in `BISECT.md`), CUSUM, and the always-valid sequential test.
+
+New in this project, and provable from the code and tests:
+
+- It builds the control group **on demand, inside Flagsmith**, from a percentage-split segment and segment overrides, on an unmodified Flagsmith. Flagsmith itself evaluates who is in the canary during every probe.
+- It models "two changes that only fail together" and "it was not a flag change" as explicit explanations. On the project's seeded benchmark, a pair is named correctly 100% of the time where one-at-a-time search names one half.
+- Two gates, enforced by the API: nothing changes before approval, and the fix needs a different name from the proposer.
+- Every restore is read back from Flagsmith, and the canary segment is removed. Both were checked on the live runs.
+
+## Reuse it
+
+See [SETUP.md](SETUP.md#3-use-it-with-your-own-flagsmith). In short: build the sidecar, point it at your Flagsmith with the URL, the environment's client-side key and a Master API key, and make your servers `POST` each outcome with the flags that request was served to `/api/bisect/signals`.
+
+## Repository map
+
+| Path | What it is |
+|---|---|
+| `compose.yaml` | The one-command entry point (includes `flag-bisect-demo/sidecar/compose.yaml`) |
+| `flag-bisect-demo/` | The sidecar compose file, the key bootstrap, and `drive_demo.py` (the integration check) |
+| `variantshield/` | The engine and dashboard the sidecar is built from. It also holds older, unrelated features (reliability guardrails, contracts, decision ledger, MCP). Those are **not** part of this entry. See its README |
+| `rollout-guard/` | A small companion CLI for staged flag roll-outs with a snapshot to roll back to. Standalone; not part of this entry |
+| `flagsmith-changes/` | An **optional** patch that builds Flag Bisect into Flagsmith's own code. Not applied or run here |
+| `docs/evidence/` | Logs, incident records and screenshots from the 29 Nov 2026 runs |
+| `docs/internal/` | Working notes and earlier reviews. Not needed to use the project |
+| `SETUP.md`, `DEMO_SCRIPT.md`, `SUBMISSION.md` | Setup and reuse, the 3-minute demo script, the hackathon form text |
 
 ## Tests
 
 ```bash
-pytest
+cd variantshield && npm ci && npm run check      # 321 tests
+python3 flag-bisect-demo/drive_demo.py           # live check; needs `docker compose --profile demo up`
+cd rollout-guard && pip install -e ".[dev]" && pytest && ruff check src tests && mypy
 ```
 
-There are 14 tests. They use a fake Flagsmith server in memory, so they run without Docker or a database. They check:
-
-- bad plan files are rejected,
-- steps that change nothing are rejected,
-- steps that repeat the current state make no writes,
-- a dry run writes nothing,
-- steps are applied in order,
-- declining a step restores the start,
-- a failed write restores the start,
-- a missing override stops the run before any write,
-- restoring a snapshot brings back the start.
-
-Lint and type checks:
-
-```bash
-ruff check src tests
-mypy
-```
-
-## Status
-
-| Check | Result |
-| --- | --- |
-| Tests (10) | Pass |
-| Ruff lint and format | Pass |
-| Mypy, strict | Pass |
-| Run against a live Flagsmith | **Not yet done** |
-
-The endpoint shapes come from reading the Flagsmith source code. A live run is the next step, before this tool is trusted on a real flag.
-
-## Limits
-
-- Only on and off. No percentage or variant rollouts.
-- Segment overrides must already exist. The tool changes them, but does not create them.
-- Change requests are not used. Their HTTP endpoints are in Flagsmith's enterprise module, not the open-source server.
-- No locking. If someone else edits the same flag during a rollout, a rollback overwrites their change. Roll out when no one else is editing the flag.
-
-## Project layout
-
-```
-src/rollout_guard/
-  __main__.py  lets you run the package with python -m
-  cli.py       command line
-  plan.py      plan file reader and checks
-  rollout.py   snapshot, steps, restore
-  client.py    HTTP calls to Flagsmith
-tests/         tests against a fake server
-examples/      sample plan
-plans/         your plan files for Docker (the example is a template)
-Dockerfile                       builds the tool image
-docker-compose.rollout-guard.yml adds the tool to Flagsmith's compose stack
-SUBMISSION.md  text for the hackathon form
-```
+Running `npm run check` rewrites the PNGs in `variantshield/docs/screenshots/` (the browser tests save fresh screenshots there). Run `git checkout -- variantshield/docs/screenshots` afterwards if you do not want those changes.
 
 ## Licence
 
-Not chosen yet. This repository has no `LICENSE` file. The project owner must pick a licence before the code is reused.
+BSD-3-Clause. See [LICENSE](LICENSE). Flag Bisect is an independent community project. It is not an official Flagsmith product and is not endorsed by Flagsmith.

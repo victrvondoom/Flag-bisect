@@ -1,3 +1,5 @@
+> **Context.** Written against Flagsmith's source in a fork. That source is not in this repository, so paths such as `api/...` below cannot be opened here.
+
 # Flagsmith integration research
 
 Everything here was read from this repository's own source at the time of writing (`openapi.yaml`, `api/experimentation/*.py`, `docs/docs/experimentation/*`) and then **verified against a real Flagsmith API server** built from that source (see "Live verification"). Items I could not verify are marked.
